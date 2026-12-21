@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private Uri isoUri, isoCheckUri;
     private RuntimeBridge.Region isoRegion = RuntimeBridge.Region.UNKNOWN;
     private boolean isoCheckRunning;
+    private boolean autoLaunchPending;
     private final ExecutorService isoExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService modExecutor = Executors.newSingleThreadExecutor();
     private AlertDialog modImportDialog;
@@ -58,6 +59,15 @@ public class MainActivity extends Activity {
         buildShell();
         restoreIso();
         showPage("home");
+        // After a successful first launch, reopening F17 boots the saved game
+        // directly once the persisted ISO is verified again.
+        autoLaunchPending = prefs.getBoolean("last_session_started", false) && isoUri != null;
+        if (autoLaunchPending && isoRegion == RuntimeBridge.Region.USA) {
+            autoLaunchPending = false;
+            launchGame();
+        } else if (autoLaunchPending && !isoCheckRunning) {
+            verifyIsoAsync(isoUri, false);
+        }
     }
     @Override public void onResume() {
         super.onResume();
@@ -508,6 +518,17 @@ public class MainActivity extends Activity {
                 if(isFinishing() || isDestroyed() || !uri.equals(isoUri))return;
                 isoRegion=result;
                 if("home".equals(page))showPage("home");
+                if (autoLaunchPending) {
+                    autoLaunchPending = false;
+                    if (result == RuntimeBridge.Region.USA) {
+                        launchGame();
+                    } else {
+                        prefs.edit().putBoolean("last_session_started", false).apply();
+                        info("Automatic launch stopped",
+                                "The saved image is no longer verified as FIFA 17 USA. "
+                                        + "Check the ISO from the main menu.");
+                    }
+                }
                 if(showResult) {
                     if(result==RuntimeBridge.Region.USA)
                         info("ISO verified",isoName+"\nFIFA 17 NTSC-U metadata verified.");
@@ -572,12 +593,14 @@ public class MainActivity extends Activity {
             return;
         }
         if(!RuntimeBridge.isReady(this)) {
+            prefs.edit().putBoolean("last_session_started",false).apply();
             info("Runtime unavailable",RuntimeBridge.unavailableReason(this));
             return;
         }
         if(RuntimeBridge.launch(this,isoUri,prefs)) {
             prefs.edit().putBoolean("last_session_started",true).apply();
         } else {
+            prefs.edit().putBoolean("last_session_started",false).apply();
             info("Launch failed","The native runtime could not be started. Check Diagnostics.");
         }
     }
@@ -614,7 +637,12 @@ public class MainActivity extends Activity {
                 }).show();
     }
     private int accent() {
-        switch(prefs.getInt("accent",0)){case 1:return 0xFFFF4B4B;case 2:return 0xFF4D9BFF;case 3:return 0xFFF1F1F1;default:return 0xFFFFD900;}
+        switch(prefs.getInt("accent",0)){
+            case 1:return 0xFFFF4B4B;
+            case 2:return 0xFF4D9BFF;
+            case 3:return 0xFFF1F1F1;
+            default:return 0xFFE34B4B;
+        }
     }
     private GradientDrawable panel(boolean enabled) {
         GradientDrawable d=new GradientDrawable();
