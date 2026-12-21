@@ -8,7 +8,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 setup = root / "runtime" / "xeo" / "setup.sh"
 old = "submodule update --init --recursive --depth 1"
-new = "submodule update --init --recursive --jobs 1"
+new = "submodule update --init --recursive --depth 1 --jobs 1"
 
 if not setup.is_file():
     print(f"Xeo setup script not found: {setup}", file=sys.stderr)
@@ -27,4 +27,4 @@ updated = text.replace(old, new, 1)
 temporary = setup.with_suffix(".sh.tmp")
 temporary.write_text(updated, encoding="utf-8")
 temporary.replace(setup)
-print("Xeo submodules configured for serialized full-history checkout.")
+print("Xeo submodules configured for serialized shallow checkout.")
