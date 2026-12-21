@@ -337,7 +337,7 @@ public class MainActivity extends Activity {
 
         RuntimeBridge.Region region = RuntimeBridge.inspectIso(this, uri);
         if(region == RuntimeBridge.Region.OTHER) {
-            info("Wrong region","The default.xex security metadata is not NTSC-U. F17 requires the USA-region image.");
+            info("Wrong game or region","F17 requires the FIFA 17 Xbox 360 title ID and NTSC-U region in default.xex metadata.");
             showPage("home");
             return;
         }
@@ -456,7 +456,7 @@ public class MainActivity extends Activity {
         if(!readable(isoUri))return "ACCESS LOST · RE-IMPORT";
         RuntimeBridge.Region r=RuntimeBridge.inspectIso(this,isoUri);
         if(r==RuntimeBridge.Region.USA)return "USA REGION VERIFIED";
-        if(r==RuntimeBridge.Region.OTHER)return "WRONG REGION · USA REQUIRED";
+        if(r==RuntimeBridge.Region.OTHER)return "WRONG GAME/REGION · FIFA 17 USA REQUIRED";
         return "IMPORTED · USA REGION CHECK PENDING";
     }
     private String vulkan() {
