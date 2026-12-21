@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
         row(l,"ANDROID",Build.VERSION.RELEASE+" · API "+Build.VERSION.SDK_INT,()->{});
         row(l,"PRIMARY ABI",Build.SUPPORTED_ABIS.length==0?"Unknown":Build.SUPPORTED_ABIS[0],()->{});
         row(l,"VULKAN",vulkan(),()->info("Vulkan",vulkan()));
-        row(l,"RUNTIME",RuntimeBridge.isReady(this)?"Connected":"Not connected",()->info("Runtime",RuntimeBridge.unavailableReason(this)));
+        row(l,"RUNTIME",RuntimeBridge.isReady(this)?"Requirements met · not boot-tested":"Unavailable",()->info("Runtime",RuntimeBridge.unavailableReason(this)));
         row(l,"ISO",isoStatus(),()->{});
         return scroll(l);
     }
@@ -610,7 +610,7 @@ public class MainActivity extends Activity {
         RuntimeBridge.Region region=isoRegion;
         if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 USA required";
         if(region!=RuntimeBridge.Region.USA) return "USA region not verified";
-        if(!RuntimeBridge.isReady(this)) return "Runtime unavailable · check Vulkan";
+        if(!RuntimeBridge.isReady(this)) return RuntimeBridge.unavailableReason(this);
         return "Ready";
     }
 
