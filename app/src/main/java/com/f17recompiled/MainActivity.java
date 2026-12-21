@@ -378,16 +378,32 @@ public class MainActivity extends Activity {
     private void importProfile(Uri uri) {
         String name=displayName(uri);
         if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".json")){info("Unsupported profile","Only JSON configuration profiles are accepted.");return;}
-        File dir=new File(getFilesDir(),"driver-profiles");if(!dir.exists()&&!dir.mkdirs()){info("Import failed","Cannot create private profile folder.");return;}
-        File outFile=new File(dir,name.replaceAll("[^A-Za-z0-9._-]","_"));
-        try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(outFile)) {
+        File dir=new File(getFilesDir(),"driver-profiles");
+        if(!dir.exists()&&!dir.mkdirs()){info("Import failed","Cannot create private profile folder.");return;}
+        String safe=name.replaceAll("[^A-Za-z0-9._-]","_");
+        if(safe.isEmpty()||safe.startsWith("."))safe="driver-profile.json";
+        File outFile=new File(dir,safe);
+        if(outFile.exists()) {
+            String stem=safe.substring(0,safe.length()-5);
+            int suffix=2;
+            do { outFile=new File(dir,stem+" ("+suffix+++").json"); }
+            while(outFile.exists()&&suffix<10000);
+            if(outFile.exists()){info("Import failed","Too many profiles with this filename.");return;}
+        }
+        try(InputStream in=getContentResolver().openInputStream(uri)) {
             if(in==null)throw new IllegalStateException("Cannot open profile");
-            byte[] b=new byte[4096];int n;long total=0;StringBuilder json=new StringBuilder();
-            while((n=in.read(b))!=-1){total+=n;if(total>1048576)throw new IllegalArgumentException("Profile exceeds 1 MiB");json.append(new String(b,0,n,java.nio.charset.StandardCharsets.UTF_8));}
-            new JSONObject(json.toString());out.write(json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            byte[] b=new byte[4096];int n;long total=0;
+            while((n=in.read(b))!=-1){total+=n;if(total>1048576)throw new IllegalArgumentException("Profile exceeds 1 MiB");bytes.write(b,0,n);}
+            if(total==0)throw new IllegalArgumentException("Profile is empty");
+            String json=bytes.toString("UTF-8");
+            new JSONObject(json);
+            try(FileOutputStream out=new FileOutputStream(outFile,false)){out.write(bytes.toByteArray());out.getFD().sync();}
             info("Profile imported","Validated JSON stored privately. Runtime profile support is still required.");
-        } catch(Exception e){ //noinspection ResultOfMethodCallIgnored
-            outFile.delete();info("Profile import failed",e.getMessage()==null?"Invalid JSON":e.getMessage());
+        } catch(Exception e){
+            //noinspection ResultOfMethodCallIgnored
+            outFile.delete();
+            info("Profile import failed",e.getMessage()==null?"Invalid JSON":e.getMessage());
         }
     }
     private void restoreIso() {
@@ -502,5 +518,10 @@ public class MainActivity extends Activity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
         catch(Exception e){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}
     }
-    private void navigateBack() {\n        if ("settings".equals(page) || "customize".equals(page) || "about".equals(page)) showPage("home");\n        else if (!"home".equals(page)) showPage("settings");\n        else super.onBackPressed();\n    }\n    @Override public void onBackPressed(){navigateBack();}
+    private void navigateBack() {
+        if ("settings".equals(page) || "customize".equals(page) || "about".equals(page)) showPage("home");
+        else if (!"home".equals(page)) showPage("settings");
+        else super.onBackPressed();
+    }
+    @Override public void onBackPressed(){ navigateBack(); }
 }
