@@ -27,6 +27,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String PREFS = "f17_settings";
@@ -35,7 +37,10 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private FrameLayout host;
     private String page = "home", isoName;
-    private Uri isoUri;
+    private Uri isoUri, isoCheckUri;
+    private RuntimeBridge.Region isoRegion = RuntimeBridge.Region.UNKNOWN;
+    private boolean isoCheckRunning;
+    private final ExecutorService isoExecutor = Executors.newSingleThreadExecutor();
     private static final int PICK_ISO = 1, PICK_MODS = 2, PICK_PROFILE = 3;
 
     @Override public void onCreate(Bundle b) {
@@ -56,6 +61,11 @@ public class MainActivity extends Activity {
             if (before != (isoUri != null) && "home".equals(page)) showPage("home");
         }
     }
+    @Override protected void onDestroy() {
+        isoExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
     private void buildShell() {
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL); shell.setBackgroundColor(BG);
