@@ -372,6 +372,13 @@ public class MainActivity extends Activity {
             }
         }
         if (!persisted || !readable(uri)) {
+            if (persisted) {
+                try {
+                    getContentResolver().releasePersistableUriPermission(uri, readGrant);
+                } catch (SecurityException ignored) {
+                    // The provider may have revoked the grant while validation ran.
+                }
+            }
             info("File access failed",
                     "F17 could not retain permanent read access to this ISO. "
                             + "Choose it again from Android's system file picker.");
