@@ -61,7 +61,8 @@ public class MainActivity extends Activity {
         showPage("home");
         // After a successful first launch, reopening F17 boots the saved game
         // directly once the persisted ISO is verified again.
-        autoLaunchPending = prefs.getInt("startup", 0) == 1\n                && prefs.getBoolean("last_session_started", false) && isoUri != null;
+        autoLaunchPending = prefs.getInt("startup", 0) == 1
+                && prefs.getBoolean("last_session_started", false) && isoUri != null;
         if (autoLaunchPending && isoRegion == RuntimeBridge.Region.USA) {
             autoLaunchPending = false;
             launchGame();
