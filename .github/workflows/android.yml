@@ -14,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          submodules: recursive
+          submodules: false
+      - name: Initialize pinned Xeo Android runtime
+        run: git submodule update --init --depth 1 runtime/xeo
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -22,9 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
-          # Xenia's unused SDL2 Android demo has a nested wrapper JAR.
-          # Validate the wrapper actually used by F17 in the next step.
-          validate-wrappers: false
+          validate-wrappers: true
       - name: Verify F17 Gradle wrapper integrity
         run: |
           echo "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
