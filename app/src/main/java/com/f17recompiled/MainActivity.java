@@ -355,12 +355,26 @@ public class MainActivity extends Activity {
             showPage("home");
             return;
         }
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    uri, flags & Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch(SecurityException ignored) {}
-        if(!readable(uri)) {
-            info("File access failed","Android could not retain read access. Choose the file again.");
+        boolean persisted = false;
+        int readGrant = flags & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        if (readGrant != 0) {
+            try {
+                getContentResolver().takePersistableUriPermission(uri, readGrant);
+                for (android.content.UriPermission permission
+                        : getContentResolver().getPersistedUriPermissions()) {
+                    if (uri.equals(permission.getUri()) && permission.isReadPermission()) {
+                        persisted = true;
+                        break;
+                    }
+                }
+            } catch (SecurityException ignored) {
+                // The picker/provider did not grant a durable document permission.
+            }
+        }
+        if (!persisted || !readable(uri)) {
+            info("File access failed",
+                    "F17 could not retain permanent read access to this ISO. "
+                            + "Choose it again from Android's system file picker.");
             showPage("home");
             return;
         }
