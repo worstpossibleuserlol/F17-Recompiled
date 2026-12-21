@@ -1,0 +1,457 @@
+package com.f17recompiled;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.database.Cursor;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private static final String PREFS = "f17_settings";
+    private static final String REPO = "https://github.com/worstpossibleuserlol/F17-Recompiled";
+    private static final int BG = 0xFF070707, PANEL = 0xFF111111, WHITE = 0xFFF4F4F4, MUTED = 0xFF929292;
+    private SharedPreferences prefs;
+    private FrameLayout host;
+    private String page = "home", isoName;
+    private Uri isoUri;
+    private static final int PICK_ISO = 1, PICK_MODS = 2, PICK_PROFILE = 3;
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        Window w = getWindow();
+        w.setStatusBarColor(BG); w.setNavigationBarColor(BG);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        restoreIso();
+        buildShell();
+        showPage("home");
+        maybeResume();
+    }
+    @Override public void onResume() {
+        super.onResume();
+        if (prefs != null && host != null) {
+            boolean before = isoUri != null;
+            restoreIso();
+            if (before != (isoUri != null) && "home".equals(page)) showPage("home");
+        }
+    }
+    private void buildShell() {
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL); shell.setBackgroundColor(BG);
+        shell.setPadding(dp(18), dp(9), dp(18), dp(10));
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = text("F17 RECOMPILED", 18, WHITE, true);
+        brand.setLetterSpacing(.06f);
+        header.addView(brand, new LinearLayout.LayoutParams(0, dp(40), 1));
+        header.addView(text("XBOX 360  /  ANDROID", 10, MUTED, true));
+        shell.addView(header);
+        View line = new View(this); line.setBackgroundColor(0xFF292929);
+        shell.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
+        host = new FrameLayout(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1);
+        lp.topMargin = dp(8); shell.addView(host, lp);
+        setContentView(shell);
+    }
+    private void showPage(String name) {
+        page = name;
+        View v;
+        switch (name) {
+            case "settings": v = settings(); break;
+            case "graphics": v = graphics(); break;
+            case "drivers": v = drivers(); break;
+            case "performance": v = performance(); break;
+            case "controls": v = controls(); break;
+            case "audio": v = audio(); break;
+            case "storage": v = storage(); break;
+            case "mods": v = mods(); break;
+            case "diagnostics": v = diagnostics(); break;
+            case "customize": v = customize(); break;
+            case "about": v = about(); break;
+            default: page = "home"; v = home();
+        }
+        host.removeAllViews();
+        host.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        v.setAlpha(0f); v.setTranslationY(dp(3));
+        v.animate().alpha(1f).translationY(0f).setDuration(prefs.getBoolean("motion", true) ? 150 : 0).start();
+    }
+    private View home() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.HORIZONTAL); body.setPadding(dp(8), dp(8), dp(8), dp(3));
+        LinearLayout identity = new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER); identity.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -1, .9f);
+        left.rightMargin = dp(20); body.addView(identity, left);
+        ImageView art = new ImageView(this); art.setImageResource(R.mipmap.ic_launcher);
+        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        identity.addView(art, new LinearLayout.LayoutParams(dp(150), dp(150)));
+        TextView title = text("FIFA 17", 25, WHITE, true); title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2); tp.topMargin = dp(8);
+        identity.addView(title, tp);
+        TextView region = text("XBOX 360  ·  USA REGION", 10, MUTED, true);
+        region.setGravity(Gravity.CENTER); identity.addView(region);
+        TextView status = text(isoStatus(), 10, accent(), true);
+        status.setGravity(Gravity.CENTER); status.setPadding(dp(8), dp(8), dp(8), dp(8));
+        identity.addView(status);
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.VERTICAL); actions.setGravity(Gravity.CENTER_VERTICAL);
+        body.addView(actions, new LinearLayout.LayoutParams(0, -1, 1.1f));
+        boolean imported = isoUri != null && readable(isoUri);
+        action(actions, "LAUNCH", imported ? "ISO imported · runtime verification pending" : "Import the USA ISO first",
+                imported, this::launchGame);
+        action(actions, "IMPORT ISO", "FIFA 17 Xbox 360 · USA .iso only", true, this::pickIso);
+        action(actions, "CUSTOMIZE", "Interface appearance and behaviour", true, () -> showPage("customize"));
+        action(actions, "SETTINGS", "Graphics, drivers, controllers, mods and more", true, () -> showPage("settings"));
+        action(actions, "ABOUT", "Project information and repository", true, () -> showPage("about"));
+        return body;
+    }
+    private void action(LinearLayout parent, String title, String detail, boolean enabled, Runnable click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(12), dp(7), dp(12), dp(7));
+        row.setBackground(panel(enabled));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 0, 1); p.bottomMargin = dp(6);
+        parent.addView(row, p);
+        View bar = new View(this); bar.setBackgroundColor(enabled ? accent() : 0xFF363636);
+        row.addView(bar, new LinearLayout.LayoutParams(dp(3), -1));
+        LinearLayout labels = new LinearLayout(this); labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(dp(12), 0, 0, 0);
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        labels.addView(text(title, 14, enabled ? WHITE : 0xFF777777, true));
+        TextView sub = text(detail, 10, MUTED, false); sub.setMaxLines(1); labels.addView(sub);
+        row.addView(text(enabled ? "›" : "—", 22, enabled ? accent() : 0xFF666666, false));
+        if (enabled) row.setOnClickListener(v -> click.run()); else row.setEnabled(false);
+    }
+    private View settings() {
+        LinearLayout l = page("SETTINGS", "Runtime and device configuration.");
+        row(l,"DISPLAY & GRAPHICS","FPS cap, resolution scale, VSync and filtering",()->showPage("graphics"));
+        row(l,"DRIVERS","Vulkan detection and user driver profiles",()->showPage("drivers"));
+        row(l,"PERFORMANCE","CPU workers, shader cache and performance overlay",()->showPage("performance"));
+        row(l,"CONTROLS","Gamepad, touchscreen and vibration",()->showPage("controls"));
+        row(l,"AUDIO","Output mode, latency and volume",()->showPage("audio"));
+        row(l,"STORAGE","ISO access, imported files and cache",()->showPage("storage"));
+        row(l,"MODS","Import and organize Xbox 360 mod files",()->showPage("mods"));
+        row(l,"DIAGNOSTICS","Device, Vulkan and runtime status",()->showPage("diagnostics"));
+        return scroll(l);
+    }
+    private View graphics() {
+        LinearLayout l=page("DISPLAY & GRAPHICS","Saved preferences; runtime application is pending.");
+        choice(l,"FPS CAP","fps",new String[]{"30 FPS","60 FPS"},0);
+        choice(l,"RESOLUTION SCALE","scale",new String[]{"50%","75%","100%","125%","150%"},2);
+        toggle(l,"VSYNC","vsync",true);
+        choice(l,"TEXTURE FILTERING","filter",new String[]{"Bilinear","4×","8×","16×"},0);
+        choice(l,"ASPECT RATIO","ratio",new String[]{"Auto","16:9","16:10","Stretch"},0);
+        return scroll(l);
+    }
+    private View drivers() {
+        LinearLayout l=page("DRIVERS","Profiles only; F17 does not replace Android system drivers.");
+        choice(l,"DRIVER PROFILE","driver",new String[]{"Auto-detect","System Vulkan","Runtime-managed"},0);
+        row(l,"IMPORT DRIVER CONFIGURATION (.JSON)","Store a validated JSON profile",this::pickProfile);
+        row(l,"VULKAN CAPABILITY",vulkan(),()->info("Vulkan",vulkan()));
+        note(l,"Native .so driver installers are not accepted. A profile only works when the runtime supports it.");
+        return scroll(l);
+    }
+    private View performance() {
+        LinearLayout l=page("PERFORMANCE","Saved values for future runtime integration.");
+        choice(l,"CPU WORKERS","workers",new String[]{"Auto","2","4","6"},0);
+        toggle(l,"SHADER CACHE","shader_cache",true);
+        toggle(l,"ASYNC SHADER COMPILATION","async_shader",true);
+        toggle(l,"PERFORMANCE OVERLAY","overlay",false);
+        toggle(l,"KEEP SCREEN AWAKE","keep_awake",true);
+        return scroll(l);
+    }
+    private View controls() {
+        LinearLayout l=page("CONTROLS","Input preferences for a compatible game session.");
+        toggle(l,"GAMEPAD INPUT","gamepad",true);
+        toggle(l,"TOUCH CONTROLS","touch",true);
+        toggle(l,"VIBRATION","vibration",false);
+        choice(l,"CONTROL PRESET","control_preset",new String[]{"Xbox 360","Compact","Custom"},0);
+        row(l,"BUTTON MAPPING","Requires the runtime input bridge",()->info("Button mapping","The runtime input bridge is not connected yet."));
+        return scroll(l);
+    }
+    private View audio() {
+        LinearLayout l=page("AUDIO","Sound preferences for the runtime.");
+        choice(l,"OUTPUT MODE","audio_mode",new String[]{"Auto","Low latency","Compatibility"},0);
+        choice(l,"LATENCY","audio_latency",new String[]{"Low","Balanced","Stable"},1);
+        choice(l,"VOLUME","audio_volume",new String[]{"25%","50%","75%","100%"},3);
+        toggle(l,"MUTE IN BACKGROUND","mute_background",true);
+        return scroll(l);
+    }
+    private View storage() {
+        LinearLayout l=page("STORAGE","The ISO stays where it is. F17 keeps its document access grant.");
+        row(l,"CURRENT ISO",isoUri==null?"None imported":isoName+" · "+(readable(isoUri)?"accessible":"access lost"),
+                ()->info("ISO",isoStatus()+"\nRegion verification requires the runtime."));
+        row(l,"CHANGE ISO","Choose another FIFA 17 Xbox 360 USA image",this::pickIso);
+        row(l,"FORGET ISO","Remove saved reference, never the original file",this::forgetIso);
+        row(l,"CLEAR TEMPORARY CACHE","Leaves imported ISO and mods untouched",this::clearCache);
+        return scroll(l);
+    }
+    private View mods() {
+        LinearLayout l=page("MOD LIBRARY","Import your own Xbox 360 mod files.");
+        row(l,"IMPORT MOD FILES","Select multiple files from your device",this::pickMods);
+        File[] items=ModStore.list(this);
+        if(items.length==0) note(l,"No mods imported.");
+        for(File item:items) {
+            final File mod=item;
+            row(l,mod.getName(),(ModStore.isSelected(this,mod)?"Selected":"Not selected")+" · "+ModStore.formatSize(mod.length()),
+                    ()->modActions(mod));
+        }
+        note(l,"Imports are copied into F17 private storage. They are never executed, extracted or written into your ISO. Selection is saved; actual mounting requires a compatible runtime mod loader.");
+        return scroll(l);
+    }
+    private void modActions(File f) {
+        String label=ModStore.isSelected(this,f)?"Deselect for next session":"Select for next session";
+        new AlertDialog.Builder(this).setTitle(f.getName()).setItems(new String[]{label,"Delete imported copy"},(d,w)->{
+            if(w==0) { ModStore.setSelected(this,f,!ModStore.isSelected(this,f)); showPage("mods"); }
+            else new AlertDialog.Builder(this).setTitle("Delete imported copy?")
+                    .setMessage("Your original mod file will not be affected.")
+                    .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(a,b)->{ModStore.delete(this,f);showPage("mods");}).show();
+        }).show();
+    }
+    private View diagnostics() {
+        LinearLayout l=page("DIAGNOSTICS","Read-only device checks.");
+        row(l,"DEVICE",Build.MANUFACTURER+" "+Build.MODEL,()->info("Device",Build.MANUFACTURER+" "+Build.MODEL+"\n"+Build.HARDWARE));
+        row(l,"ANDROID",Build.VERSION.RELEASE+" · API "+Build.VERSION.SDK_INT,()->{});
+        row(l,"PRIMARY ABI",Build.SUPPORTED_ABIS.length==0?"Unknown":Build.SUPPORTED_ABIS[0],()->{});
+        row(l,"VULKAN",vulkan(),()->info("Vulkan",vulkan()));
+        row(l,"RUNTIME",RuntimeBridge.isReady(this)?"Connected":"Not connected",()->info("Runtime",RuntimeBridge.unavailableReason()));
+        row(l,"ISO",isoStatus(),()->{});
+        return scroll(l);
+    }
+    private View customize() {
+        LinearLayout l=page("CUSTOMIZE","Traditional gaming UI. Keep it simple.");
+        choice(l,"THEME","theme",new String[]{"Classic Black","Charcoal"},0);
+        choice(l,"ACCENT COLOUR","accent",new String[]{"FIFA Yellow","Red","Blue","White"},0);
+        choice(l,"LAYOUT DENSITY","density",new String[]{"Comfortable","Compact"},0);
+        choice(l,"BUTTON SHAPE","shape",new String[]{"Square","Slightly rounded"},1);
+        toggle(l,"MENU ANIMATIONS","motion",true);
+        toggle(l,"INTERFACE SOUNDS","ui_sounds",false);
+        toggle(l,"SHOW FPS COUNTER","show_fps",true);
+        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open menu","Resume last game"},1);
+        row(l,"RESTORE DEFAULTS","Reset settings; keep ISO and imported mods",this::restoreDefaults);
+        return scroll(l);
+    }
+    private View about() {
+        LinearLayout l=page("ABOUT","An independent Android project.");
+        row(l,"APP NAME","F17 Recompiled",()->{});
+        row(l,"VERSION","0.1.0-alpha · Android ARM64 target",()->{});
+        row(l,"GITHUB REPOSITORY","worstpossibleuserlol/F17-Recompiled",()->openUrl(REPO));
+        row(l,"RUNTIME RESEARCH","Xeo / Xenia Canary · third-party project",()->openUrl("https://github.com/chuckstation/xeo"));
+        note(l,"F17 Recompiled is not affiliated with or endorsed by EA, Microsoft or Xbox. FIFA and Xbox trademarks belong to their respective owners. Use legally obtained game files and mods you have permission to use.");
+        return scroll(l);
+    }
+    private LinearLayout page(String title,String subtitle) {
+        LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(8),dp(7),dp(8),dp(4));
+        TextView h=text(title,18,WHITE,true); h.setLetterSpacing(.04f); l.addView(h);
+        TextView s=text(subtitle,10,MUTED,false); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.topMargin=dp(3);p.bottomMargin=dp(9);l.addView(s,p);return l;
+    }
+    private View scroll(LinearLayout content) {
+        ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setClipToPadding(false);
+        s.addView(content,new ScrollView.LayoutParams(-1,-2));return s;
+    }
+    private void row(LinearLayout parent,String title,String detail,Runnable click) {
+        LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(dp(12),dp(prefs.getInt("density",0)==1?7:10),dp(12),dp(9));r.setBackground(panel(true));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);parent.addView(r,p);
+        r.addView(text(title,12,WHITE,true));TextView d=text(detail,10,MUTED,false);
+        LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,-2);dp.topMargin=dp(2);r.addView(d,dp);
+        r.setOnClickListener(v->click.run());
+    }
+    private void note(LinearLayout l,String message) {
+        TextView t=text(message,10,MUTED,false);t.setPadding(dp(5),dp(8),dp(5),dp(10));l.addView(t);
+    }
+    private void choice(LinearLayout l,String title,String key,String[] values,int fallback) {
+        int selected=prefs.getInt(key,fallback);if(selected<0||selected>=values.length)selected=fallback;
+        row(l,title,values[selected],()->{
+            int current=prefs.getInt(key,fallback);if(current<0||current>=values.length)current=fallback;
+            new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(values,current,(d,w)->{
+                prefs.edit().putInt(key,w).apply();d.dismiss();showPage(page);
+            }).setNegativeButton("CLOSE",null).show();
+        });
+    }
+    private void toggle(LinearLayout l,String title,String key,boolean fallback) {
+        boolean on=prefs.getBoolean(key,fallback);
+        row(l,title,on?"ON":"OFF",()->{prefs.edit().putBoolean(key,!prefs.getBoolean(key,fallback)).apply();showPage(page);});
+    }
+    private void pickIso() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(i,PICK_ISO);
+    }
+    private void pickMods() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(i,PICK_MODS);
+    }
+    private void pickProfile() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,PICK_PROFILE);
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(result!=RESULT_OK||data==null){if(request==PICK_ISO)showPage("home");return;}
+        if(request==PICK_ISO&&data.getData()!=null) importIso(data.getData(),data.getFlags());
+        else if(request==PICK_MODS) importMods(data);
+        else if(request==PICK_PROFILE&&data.getData()!=null) importProfile(data.getData());
+    }
+    private void importIso(Uri uri,int flags) {
+        String name=displayName(uri);
+        if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".iso")) {
+            info("Wrong file type","Select the FIFA 17 Xbox 360 USA-region .iso. The menu remains open.");showPage("home");return;
+        }
+        try { getContentResolver().takePersistableUriPermission(uri,flags&Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch(SecurityException ignored) {}
+        if(!readable(uri)){info("File access failed","Android could not retain read access. Choose the file again.");showPage("home");return;}
+        isoUri=uri;isoName=name;
+        prefs.edit().putString("iso_uri",uri.toString()).putString("iso_name",name).putBoolean("last_session_started",false).apply();
+        showPage("home");
+        info("ISO imported",name+"\nUSA region verification is pending. The runtime must verify the image before game execution.");
+    }
+    private void importMods(Intent data) {
+        int count=0;StringBuilder failures=new StringBuilder();
+        try {
+            if(data.getClipData()!=null) {
+                for(int x=0;x<data.getClipData().getItemCount();x++) {
+                    Uri u=data.getClipData().getItemAt(x).getUri();
+                    try { ModStore.importFile(this,u);count++; }
+                    catch(Exception e){failures.append(displayName(u)).append(": ").append(e.getMessage()).append("\n");}
+                }
+            } else if(data.getData()!=null) {ModStore.importFile(this,data.getData());count++;}
+        } catch(Exception e){failures.append(e.getMessage());}
+        String message=count+" mod file(s) imported.";
+        if(failures.length()>0)message+="\nSkipped:\n"+failures;
+        info("Mod import",message);showPage("mods");
+    }
+    private void importProfile(Uri uri) {
+        String name=displayName(uri);
+        if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".json")){info("Unsupported profile","Only JSON configuration profiles are accepted.");return;}
+        File dir=new File(getFilesDir(),"driver-profiles");if(!dir.exists()&&!dir.mkdirs()){info("Import failed","Cannot create private profile folder.");return;}
+        File outFile=new File(dir,name.replaceAll("[^A-Za-z0-9._-]","_"));
+        try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(outFile)) {
+            if(in==null)throw new IllegalStateException("Cannot open profile");
+            byte[] b=new byte[4096];int n;long total=0;StringBuilder json=new StringBuilder();
+            while((n=in.read(b))!=-1){total+=n;if(total>1048576)throw new IllegalArgumentException("Profile exceeds 1 MiB");json.append(new String(b,0,n,java.nio.charset.StandardCharsets.UTF_8));}
+            new JSONObject(json.toString());out.write(json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            info("Profile imported","Validated JSON stored privately. Runtime profile support is still required.");
+        } catch(Exception e){ //noinspection ResultOfMethodCallIgnored
+            outFile.delete();info("Profile import failed",e.getMessage()==null?"Invalid JSON":e.getMessage());
+        }
+    }
+    private void restoreIso() {
+        String stored=prefs.getString("iso_uri",null);
+        if(stored==null){isoUri=null;isoName=null;return;}
+        Uri u=Uri.parse(stored);
+        if(readable(u)){isoUri=u;isoName=prefs.getString("iso_name",displayName(u));}
+        else clearIso();
+    }
+    private String displayName(Uri u) {
+        try(Cursor c=getContentResolver().query(u,null,null,null,null)){
+            if(c!=null&&c.moveToFirst()){int i=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)return c.getString(i);}
+        }catch(Exception ignored){}
+        return u.getLastPathSegment();
+    }
+    private boolean readable(Uri u) {
+        if(u==null)return false;
+        try(InputStream in=getContentResolver().openInputStream(u)){return in!=null;}
+        catch(Exception e){return false;}
+    }
+    private void forgetIso() {
+        if(isoUri==null){info("No ISO","There is no saved image to forget.");return;}
+        new AlertDialog.Builder(this).setTitle("Forget imported ISO?")
+                .setMessage("Only F17's saved reference will be removed. The original file stays untouched.")
+                .setNegativeButton("CANCEL",null).setPositiveButton("FORGET",(d,w)->{clearIso();showPage("storage");}).show();
+    }
+    private void clearIso() {
+        if(isoUri!=null)try{getContentResolver().releasePersistableUriPermission(isoUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+        isoUri=null;isoName=null;
+        prefs.edit().remove("iso_uri").remove("iso_name").putBoolean("last_session_started",false).apply();
+    }
+    private void clearCache() {
+        File[] files=getCacheDir().listFiles();
+        if(files!=null)for(File f:files)deleteTree(f);
+        info("Cache cleared","Temporary cache removed. ISO and imported mods were kept.");showPage("storage");
+    }
+    private static void deleteTree(File f) {
+        if(f.isDirectory()){File[] c=f.listFiles();if(c!=null)for(File x:c)deleteTree(x);}
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+    private void launchGame() {
+        if(isoUri==null||!readable(isoUri)){clearIso();showPage("home");return;}
+        if(!RuntimeBridge.isReady(this)){
+            info("Runtime not ready",RuntimeBridge.unavailableReason()+"\n\nF17 will not claim FIFA 17 is playable until USA-region verification and the engine are connected.");return;
+        }
+        if(RuntimeBridge.inspectIso(this,isoUri)!=RuntimeBridge.Region.USA){info("USA region required","The runtime did not verify this as the required USA-region image.");return;}
+        if(RuntimeBridge.launch(this,isoUri))prefs.edit().putBoolean("last_session_started",true).apply();
+        else info("Launch failed","Runtime returned a failure. No launch success was reported.");
+    }
+    private void maybeResume() {
+        if(prefs.getBoolean("last_session_started",false)&&prefs.getInt("startup",1)==1&&isoUri!=null&&
+                RuntimeBridge.isReady(this)&&RuntimeBridge.inspectIso(this,isoUri)==RuntimeBridge.Region.USA)launchGame();
+    }
+    private String isoStatus() {
+        if(isoUri==null)return "NO ISO IMPORTED";
+        if(!readable(isoUri))return "ACCESS LOST · RE-IMPORT";
+        RuntimeBridge.Region r=RuntimeBridge.inspectIso(this,isoUri);
+        if(r==RuntimeBridge.Region.USA)return "USA REGION VERIFIED";
+        if(r==RuntimeBridge.Region.OTHER)return "WRONG REGION · USA REQUIRED";
+        return "IMPORTED · USA REGION CHECK PENDING";
+    }
+    private String vulkan() {
+        for(android.content.pm.FeatureInfo f:getPackageManager().getSystemAvailableFeatures())
+            if("android.hardware.vulkan.version".equals(f.name))return String.format(Locale.US,"Vulkan · 0x%08X",f.version);
+        return "Vulkan version not reported by Android";
+    }
+    private void restoreDefaults() {
+        new AlertDialog.Builder(this).setTitle("Restore defaults?")
+                .setMessage("Resets settings only. ISO selection and imported mods remain untouched.")
+                .setNegativeButton("CANCEL",null).setPositiveButton("RESTORE",(d,w)->{
+                    String uri=prefs.getString("iso_uri",null), name=prefs.getString("iso_name",null);
+                    prefs.edit().clear().putString("iso_uri",uri).putString("iso_name",name).apply();
+                    showPage("customize");
+                }).show();
+    }
+    private int accent() {
+        switch(prefs.getInt("accent",0)){case 1:return 0xFFFF4B4B;case 2:return 0xFF4D9BFF;case 3:return 0xFFF1F1F1;default:return 0xFFFFD900;}
+    }
+    private GradientDrawable panel(boolean enabled) {
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(prefs.getInt("theme",0)==1?0xFF161616:PANEL);
+        d.setCornerRadius(dp(prefs.getInt("shape",1)==0?0:4));
+        d.setStroke(dp(1),enabled?0xFF303030:0xFF222222);return d;
+    }
+    private TextView text(String s,int size,int colour,boolean bold) {
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(colour);
+        t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
+        t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;
+    }
+    private int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
+    private void info(String title,String message){new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
+    private void openUrl(String url) {
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
+        catch(Exception e){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}
+    }
+    @Override public void onBackPressed(){if(!"home".equals(page))showPage("home");else super.onBackPressed();}
+}

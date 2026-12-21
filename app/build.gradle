@@ -1,0 +1,21 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.f17recompiled"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.f17recompiled"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0-alpha"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes {
+        debug { applicationIdSuffix ".debug"; versionNameSuffix "-debug" }
+        release { minifyEnabled false }
+    }
+}
+dependencies { testImplementation "junit:junit:4.13.2" }
