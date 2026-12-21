@@ -251,7 +251,7 @@ public class TouchControllerOverlay extends View {
 
         // Highlight active dpad directions
         mPaint.setStyle(Paint.Style.FILL);
-        setPaintColor(Color.argb((int) (120 * mOpacity), 0, 255, 0));
+        setPaintColor(Color.argb(120, 0, 255, 0));
         if ((mButtonsState & DPAD_UP) != 0) {
             canvas.drawRect(dcx - dpadRadius * 0.3f, dcy - dpadRadius, dcx + dpadRadius * 0.3f, dcy, mPaint);
         }
@@ -268,7 +268,7 @@ public class TouchControllerOverlay extends View {
 
     private void drawRightGroup(final Canvas canvas, final float cx, final float cy, final float baseRadius) {
         // --- Right Joystick ---
-        final float rightStickOffset = baseRadius * 1.8f;
+        final float rightStickOffset = baseRadius * 2.2f;
         final float rcx = cx - rightStickOffset;
         final float rcy = cy;
 
@@ -276,7 +276,7 @@ public class TouchControllerOverlay extends View {
         setPaintColor(Color.WHITE);
         canvas.drawCircle(rcx, rcy, baseRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        setPaintColor(Color.argb((int) (100 * mOpacity), 255, 255, 255));
+        setPaintColor(Color.argb(100, 255, 255, 255));
         canvas.drawCircle(rcx + mRightStickTrackX, rcy - mRightStickTrackY, baseRadius * 0.4f, mPaint);
 
         // --- Action Buttons A, B, X, Y ---
@@ -468,37 +468,48 @@ public class TouchControllerOverlay extends View {
             // Double-tap the Guide area to enter layout editing.
             // A single tap remains a normal Guide-button press.
             final float buttonRadius = height * 0.4f;
-            if (action == MotionEvent.ACTION_DOWN
-                    && Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.5f) {
-                long now = event.getEventTime();
-                if (mLastGuideTapTime > 0 && now - mLastGuideTapTime <= 350) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                boolean overGuide = Math.hypot(tx - midCenterX, ty - midCenterY)
+                        <= buttonRadius * 1.3f;
+                if (!overGuide) {
                     mLastGuideTapTime = 0;
-                    mEditMode = true;
-                    invalidate();
-                    return true;
+                } else {
+                    long now = event.getEventTime();
+                    if (mLastGuideTapTime > 0 && now - mLastGuideTapTime <= 350) {
+                        mLastGuideTapTime = 0;
+                        resetInputState();
+                        mEditMode = true;
+                        invalidate();
+                        return true;
+                    }
+                    mLastGuideTapTime = now;
                 }
-                mLastGuideTapTime = now;
             }
 
-            // Lock Joysticks / Dpad by pointer IDs
-            if (mLeftStickPointerId == -1 && Math.hypot(tx - leftCenterX, ty - leftCenterY) <= leftBaseRadius * 1.8f) {
+            // Hit-test the lower D-pad before the left stick. Their old
+            // 1.8x-radius capture circles overlapped, so D-pad touches were
+            // incorrectly captured as joystick movement.
+            final float dpadOffset = leftBaseRadius * 1.8f;
+            final float dcx = leftCenterX;
+            final float dcy = leftCenterY + dpadOffset;
+            final float dpadRadius = leftBaseRadius * 0.8f;
+            final boolean overDpad = Math.hypot(tx - dcx, ty - dcy) <= dpadRadius;
+            if (overDpad) {
+                if (mDpadPointerId == -1) mDpadPointerId = pointerId;
+            } else if (mLeftStickPointerId == -1
+                    && Math.hypot(tx - leftCenterX, ty - leftCenterY) <= leftBaseRadius) {
+                // Match the visible stick ring; don't capture nearby controls.
                 mLeftStickPointerId = pointerId;
-            } else if (mRightStickPointerId == -1) {
-                final float rightStickOffset = rightBaseRadius * 1.8f;
+            }
+
+            // Move the right stick farther from the X button and keep its
+            // capture radius equal to the visible stick ring.
+            if (mRightStickPointerId == -1) {
+                final float rightStickOffset = rightBaseRadius * 2.2f;
                 final float rcx = rightCenterX - rightStickOffset;
                 final float rcy = rightCenterY;
-                if (Math.hypot(tx - rcx, ty - rcy) <= rightBaseRadius * 1.8f) {
+                if (Math.hypot(tx - rcx, ty - rcy) <= rightBaseRadius) {
                     mRightStickPointerId = pointerId;
-                }
-            }
-
-            if (mDpadPointerId == -1) {
-                final float dpadOffset = leftBaseRadius * 1.8f;
-                final float dcx = leftCenterX;
-                final float dcy = leftCenterY + dpadOffset;
-                final float dpadRadius = leftBaseRadius * 0.8f;
-                if (Math.hypot(tx - dcx, ty - dcy) <= dpadRadius) {
-                    mDpadPointerId = pointerId;
                 }
             }
         }
@@ -560,7 +571,7 @@ public class TouchControllerOverlay extends View {
 
             // Update Right Joystick if locked
             if (pointerId == mRightStickPointerId) {
-                final float rightStickOffset = rightBaseRadius * 1.8f;
+                final float rightStickOffset = rightBaseRadius * 2.2f;
                 final float rcx = rightCenterX - rightStickOffset;
                 final float rcy = rightCenterY;
                 float dx = tx - rcx;
@@ -597,7 +608,7 @@ public class TouchControllerOverlay extends View {
             }
 
             // --- Action Buttons A, B, X, Y ---
-            final float buttonRadius = rightBaseRadius * 0.45f;
+            final float buttonRadius = rightBaseRadius * 0.35f;
             final float gap = rightBaseRadius * 0.8f;
 
             if (Math.hypot(tx - rightCenterX, ty - (rightCenterY + gap)) <= buttonRadius) {
@@ -612,8 +623,8 @@ public class TouchControllerOverlay extends View {
 
             // --- Middle / Upper Buttons ---
             // Guide, Back, Start
-            final float midButtonRad = height * 0.6f;
-            if (Math.hypot(tx - midCenterX, ty - midCenterY) <= midButtonRad * 1.5f) {
+            final float midButtonRad = buttonRadius;
+            if (Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.3f) {
                 newButtons |= GUIDE;
             } else if (Math.hypot(tx - (midCenterX - midBaseWidth * 0.25f), ty - midCenterY) <= midButtonRad) {
                 newButtons |= BACK;
