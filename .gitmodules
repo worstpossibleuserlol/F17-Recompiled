@@ -1,0 +1,3 @@
+[submodule "runtime/xeo"]
+    path = runtime/xeo
+    url = https://github.com/chuckstation/xeo.git
