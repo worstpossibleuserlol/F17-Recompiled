@@ -100,6 +100,34 @@ public class TouchControllerOverlay extends View {
         loadLayoutSettings();
     }
 
+    private void resetInputState() {
+        mLeftStickPointerId = -1;
+        mRightStickPointerId = -1;
+        mDpadPointerId = -1;
+        mLeftStickTrackX = 0;
+        mLeftStickTrackY = 0;
+        mRightStickTrackX = 0;
+        mRightStickTrackY = 0;
+        mLX = 0;
+        mLY = 0;
+        mRX = 0;
+        mRY = 0;
+        mButtonsState = 0;
+        mLeftTrigger = 0;
+        mRightTrigger = 0;
+        mSelectedGroup = -1;
+        mEditGestureMoved = false;
+        mLastGuideTapTime = 0;
+        if (mInputListener != null) {
+            mInputListener.onInputChanged(0, 0, 0, 0, 0, 0, 0);
+        }
+    }
+
+    private static float clampFinite(float value, float min, float max, float fallback) {
+        if (Float.isNaN(value) || Float.isInfinite(value)) return fallback;
+        return Math.max(min, Math.min(max, value));
+    }
+
     private void setPaintColor(final int color) {
         mPaint.setColor(color);
         mPaint.setAlpha(Math.round(Color.alpha(color) * mOpacity));
@@ -107,19 +135,19 @@ public class TouchControllerOverlay extends View {
 
     private void loadLayoutSettings() {
         final SharedPreferences prefs = getContext().getSharedPreferences("TouchController", Context.MODE_PRIVATE);
-        mLeftGroupX = prefs.getFloat("leftX", 0.15f);
-        mLeftGroupY = prefs.getFloat("leftY", 0.70f);
-        mLeftGroupScale = prefs.getFloat("leftScale", 1.0f);
+        mLeftGroupX = clampFinite(prefs.getFloat("leftX", 0.15f), 0.05f, 0.95f, 0.15f);
+        mLeftGroupY = clampFinite(prefs.getFloat("leftY", 0.70f), 0.05f, 0.95f, 0.70f);
+        mLeftGroupScale = clampFinite(prefs.getFloat("leftScale", 1.0f), 0.5f, 2.0f, 1.0f);
 
-        mRightGroupX = prefs.getFloat("rightX", 0.85f);
-        mRightGroupY = prefs.getFloat("rightY", 0.70f);
-        mRightGroupScale = prefs.getFloat("rightScale", 1.0f);
+        mRightGroupX = clampFinite(prefs.getFloat("rightX", 0.85f), 0.05f, 0.95f, 0.85f);
+        mRightGroupY = clampFinite(prefs.getFloat("rightY", 0.70f), 0.05f, 0.95f, 0.70f);
+        mRightGroupScale = clampFinite(prefs.getFloat("rightScale", 1.0f), 0.5f, 2.0f, 1.0f);
 
-        mMiddleGroupX = prefs.getFloat("middleX", 0.50f);
-        mMiddleGroupY = prefs.getFloat("middleY", 0.10f);
-        mMiddleGroupScale = prefs.getFloat("middleScale", 1.0f);
+        mMiddleGroupX = clampFinite(prefs.getFloat("middleX", 0.50f), 0.05f, 0.95f, 0.50f);
+        mMiddleGroupY = clampFinite(prefs.getFloat("middleY", 0.10f), 0.05f, 0.95f, 0.10f);
+        mMiddleGroupScale = clampFinite(prefs.getFloat("middleScale", 1.0f), 0.5f, 2.0f, 1.0f);
 
-        mOpacity = prefs.getFloat("opacity", 0.50f);
+        mOpacity = clampFinite(prefs.getFloat("opacity", 0.50f), 0.0f, 1.0f, 0.50f);
     }
 
     private void saveLayoutSettings() {
@@ -144,11 +172,12 @@ public class TouchControllerOverlay extends View {
 
     public void setControlsVisible(final boolean visible) {
         mControlsVisible = visible;
+        if (!visible) resetInputState();
         invalidate();
     }
 
     public void setOpacity(final float opacity) {
-        mOpacity = Math.max(0.0f, Math.min(1.0f, opacity));
+        mOpacity = clampFinite(opacity, 0.0f, 1.0f, 0.50f);
         saveLayoutSettings();
         invalidate();
     }
@@ -402,26 +431,7 @@ public class TouchControllerOverlay extends View {
         // ACTION_CANCEL can arrive after the OS interrupts a multi-touch gesture.
         // Clear every pointer and axis so no virtual control remains held.
         if (action == MotionEvent.ACTION_CANCEL) {
-            mLeftStickPointerId = -1;
-            mRightStickPointerId = -1;
-            mDpadPointerId = -1;
-            mLeftStickTrackX = 0;
-            mLeftStickTrackY = 0;
-            mRightStickTrackX = 0;
-            mRightStickTrackY = 0;
-            mLX = 0;
-            mLY = 0;
-            mRX = 0;
-            mRY = 0;
-            mButtonsState = 0;
-            mLeftTrigger = 0;
-            mRightTrigger = 0;
-            mSelectedGroup = -1;
-            mEditGestureMoved = false;
-            mLastGuideTapTime = 0;
-            if (mInputListener != null) {
-                mInputListener.onInputChanged(0, 0, 0, 0, 0, 0, 0);
-            }
+            resetInputState();
             invalidate();
             return true;
         }
