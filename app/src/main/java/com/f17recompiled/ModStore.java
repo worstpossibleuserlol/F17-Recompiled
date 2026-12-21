@@ -20,39 +20,64 @@ public final class ModStore {
     private ModStore() {}
 
     public static File directory(Context c) {
+        if (c == null) throw new IllegalArgumentException("Context is required");
         File d = new File(c.getFilesDir(), "mods");
-        if (!d.exists() && !d.mkdirs()) throw new IllegalStateException("Cannot create mod folder");
+        if (!d.isDirectory() && !d.mkdirs() && !d.isDirectory()) {
+            throw new IllegalStateException("Cannot create mod folder");
+        }
         return d;
     }
+
     public static File[] list(Context c) {
-        File[] f = directory(c).listFiles(File::isFile);
-        if (f == null) return new File[0];
-        Arrays.sort(f, Comparator.comparingLong(File::lastModified).reversed());
-        return f;
+        File[] files = directory(c).listFiles(file ->
+                file.isFile() && !file.getName().startsWith(".f17-import-")
+                        && !file.getName().endsWith(".part"));
+        if (files == null) return new File[0];
+        Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
+        return files;
     }
+
+    /**
+     * Copies into a temporary file first, then renames it into the library.
+     * An interrupted/failed import therefore never appears as a completed mod.
+     */
     public static String importFile(Context c, Uri uri) throws IOException {
+        if (c == null || uri == null) throw new IllegalArgumentException("Context and URI are required");
+        File dir = directory(c);
         String name = safeName(displayName(c, uri));
-        File target = uniqueFile(directory(c), name);
-        long total = 0;
-        try (InputStream in = c.getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException("Cannot open selected file");
-            try (FileOutputStream out = new FileOutputStream(target)) {
-                byte[] buffer = new byte[32768];
-                int n;
-                while ((n = in.read(buffer)) != -1) {
-                    total += n;
-                    if (total > MAX_BYTES) throw new IOException("File exceeds 2 GiB import limit");
-                    out.write(buffer, 0, n);
+        File temporary = File.createTempFile(".f17-import-", ".part", dir);
+        boolean committed = false;
+        try {
+            long total = 0;
+            try (InputStream in = c.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("Cannot open selected file");
+                try (FileOutputStream out = new FileOutputStream(temporary, false)) {
+                    byte[] buffer = new byte[32768];
+                    int n;
+                    while ((n = in.read(buffer)) != -1) {
+                        total += n;
+                        if (total > MAX_BYTES) throw new IOException("File exceeds 2 GiB import limit");
+                        out.write(buffer, 0, n);
+                    }
+                    if (total == 0) throw new IOException("Selected file is empty");
+                    out.flush();
+                    out.getFD().sync();
                 }
-                if (total == 0) throw new IOException("Selected file is empty");
             }
-        } catch (IOException e) {
-            //noinspection ResultOfMethodCallIgnored
-            target.delete();
-            throw e;
+
+            File target = uniqueFile(dir, name);
+            if (!temporary.renameTo(target)) {
+                throw new IOException("Cannot commit imported mod into the library");
+            }
+            committed = true;
+            return target.getName();
+        } finally {
+            if (!committed && temporary.exists() && !temporary.delete()) {
+                // Best-effort cleanup; list() deliberately hides leftover .part files.
+            }
         }
-        return target.getName();
     }
+
     public static boolean isSelected(Context c, File f) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ENABLED + f.getName(), false);
     }
@@ -74,13 +99,14 @@ public final class ModStore {
         String p = u.getLastPathSegment();
         return p == null ? "imported-mod.bin" : p;
     }
-    private static String safeName(String raw) {
+    static String safeName(String raw) {
+        if (raw == null) raw = "imported-mod.bin";
         String s = raw.replaceAll("[^A-Za-z0-9._() -]", "_").replace("..", "_").trim();
         while (s.startsWith(".")) s = s.substring(1);
         if (s.isEmpty()) s = "imported-mod.bin";
         return s.length() > 120 ? s.substring(s.length() - 120) : s;
     }
-    private static File uniqueFile(File dir, String name) {
+    static File uniqueFile(File dir, String name) {
         File f = new File(dir, name);
         if (!f.exists()) return f;
         int dot = name.lastIndexOf('.');
