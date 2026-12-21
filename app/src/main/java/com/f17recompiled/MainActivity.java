@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
         actions.setOrientation(LinearLayout.VERTICAL); actions.setGravity(Gravity.CENTER_VERTICAL);
         body.addView(actions, new LinearLayout.LayoutParams(0, -1, 1.1f));
         boolean canLaunch = isoUri != null && readable(isoUri)
-                && RuntimeBridge.inspectIso(this, isoUri) == RuntimeBridge.Region.USA
+                && isoRegion == RuntimeBridge.Region.USA
                 && RuntimeBridge.isReady(this);
         action(actions, "LAUNCH", canLaunch ? "Start FIFA 17" : launchBlockedReason(),
                 canLaunch, this::launchGame);
