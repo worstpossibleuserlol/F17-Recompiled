@@ -7,6 +7,11 @@
 - License: BSD 3-Clause. Retain `runtime/xeo/LICENSE` and `runtime/xeo/NOTICE.md`.
 - Xeo's repository is archived; treat it as a pinned research baseline requiring review before release.
 
+## Android/Bionic compatibility
+The pinned Xenia Canary revision is checked out by `scripts/pin_xenia_canary.sh` so CI does not silently build against a moving branch head. Before CMake runs, `scripts/patch_xenia_android.py` excludes the desktop POSIX terminal-window source (`console_window_posix.cc`) and adds F17's Android no-op console factory. The POSIX source calls `secure_getenv` and `posix_spawnp`, which are not part of Android's Bionic app environment; a desktop terminal window is not meaningful inside the Android UI. Runtime logging remains available through Android logcat.
+
+The patch script verifies its expected upstream CMake anchors, refuses to overwrite an unexpected source file, and is safe to run repeatedly. If the pinned upstream project changes those anchors, CI stops rather than applying a fuzzy edit.
+
 ## Integration design
 F17 compiles the upstream CMake project into `libxeo.so` inside its own APK. The Xeo launcher, settings UI and app identity are not imported. F17 supplies the minimum JNI lifecycle/surface adapters using the exact `org.adars.xeo.emulator` class names expected by Xeo's exported native symbols.
 
