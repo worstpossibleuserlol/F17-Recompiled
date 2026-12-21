@@ -103,6 +103,7 @@ public abstract class WindowedAppActivity extends Activity {
     @SuppressWarnings("unused")
     public void handleFatalError(String message) {
         runOnUiThread(() -> {
+            markSessionFailed();
             Toast.makeText(this, "Runtime error: " + message, Toast.LENGTH_LONG).show();
             finish();
         });
