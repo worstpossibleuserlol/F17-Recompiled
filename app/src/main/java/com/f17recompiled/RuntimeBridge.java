@@ -28,7 +28,8 @@ public final class RuntimeBridge {
         if (!hasVulkan10(context)) return "A Vulkan 1.0-capable GPU and driver are required.";
         File lib = new File(context.getApplicationInfo().nativeLibraryDir, "libxeo.so");
         return (!lib.isFile() || lib.length() == 0)
-                ? "The Xenia native runtime is missing from this APK build." : "Runtime available.";
+                ? "The Xenia native runtime is missing from this APK build."
+                : "ARM64/Vulkan requirements and the native library file are present; native initialization is checked at launch.";
     }
     private static boolean hasArm64() {
         for (String abi : Build.SUPPORTED_ABIS) if ("arm64-v8a".equals(abi)) return true;
