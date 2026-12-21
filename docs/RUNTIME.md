@@ -36,8 +36,8 @@ JDK 17, Gradle 8.9, Android SDK 35, NDK 26.1.10909125, CMake 3.22.1, glslang-too
 
 ```sh
 git submodule update --init --depth 1 runtime/xeo
-bash runtime/xeo/setup.sh
 bash scripts/pin_xenia_canary.sh
+bash runtime/xeo/setup.sh
 python3 scripts/patch_xenia_android.py
 cd runtime/xeo
 export VULKAN_SDK=/usr
