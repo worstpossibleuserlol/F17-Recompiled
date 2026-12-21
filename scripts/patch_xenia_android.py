@@ -46,7 +46,7 @@ def main() -> None:
 
     cmake_text = CMAKE.read_text(encoding="utf-8")
     changed = False
-    if "console_window_posix" not in cmake_text:
+    if NEW_FILTER not in cmake_text:
         if cmake_text.count(OLD_FILTER) != 1:
             fail("Expected source-filter anchor not found exactly once; upstream CMake changed.")
         cmake_text = cmake_text.replace(OLD_FILTER, NEW_FILTER, 1)
