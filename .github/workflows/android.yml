@@ -53,9 +53,8 @@ jobs:
           test -f runtime/xeo/app/src/main/cpp/CMakeLists.txt
           # setup.sh fetches Xenia Canary when the nested upstream checkout is absent,
           # then initializes Xenia's own required submodules before shader generation.
-          bash runtime/xeo/setup.sh
+          # Check out the exact Xenia source before Xeo applies Android patches.
           bash scripts/pin_xenia_canary.sh
-          # Reapply Xeo's Android-specific source adaptations on the pinned commit.
           bash runtime/xeo/setup.sh
           python3 scripts/patch_xenia_android.py
           test -d runtime/xeo/xenia-upstream/src
