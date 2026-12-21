@@ -1,7 +1,7 @@
 name: F17 Android + Xenia Runtime CI
 on:
   push:
-    branches: [feature/android-app-shell, feature/runtime-foundation, main]
+    branches: [feature/android-app-shell, feature/runtime-foundation, fix/android-bionic-and-app-hardening, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -51,6 +51,7 @@ jobs:
           # setup.sh fetches Xenia Canary when the nested upstream checkout is absent,
           # then initializes Xenia's own required submodules before shader generation.
           bash runtime/xeo/setup.sh
+          python3 scripts/patch_xenia_android.py
           test -d runtime/xeo/xenia-upstream/src
           test -d runtime/xeo/src
           cd runtime/xeo
