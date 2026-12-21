@@ -378,7 +378,7 @@ public class MainActivity extends Activity {
         if(outFile.exists()) {
             String stem=safe.substring(0,safe.length()-5);
             int suffix=2;
-            do { outFile=new File(dir,stem+" ("+suffix+++").json"); }
+            do { outFile=new File(dir,stem+" ("+(suffix++)+").json"); }
             while(outFile.exists()&&suffix<10000);
             if(outFile.exists()){info("Import failed","Too many profiles with this filename.");return;}
         }
