@@ -48,8 +48,11 @@ jobs:
       - name: Prepare pinned Xeo / Xenia sources
         run: |
           test -f runtime/xeo/app/src/main/cpp/CMakeLists.txt
-          test -d runtime/xeo/xenia-upstream/src
+          # setup.sh fetches Xenia Canary when the nested upstream checkout is absent,
+          # then initializes Xenia's own required submodules before shader generation.
           bash runtime/xeo/setup.sh
+          test -d runtime/xeo/xenia-upstream/src
+          test -d runtime/xeo/src
           cd runtime/xeo
           export VULKAN_SDK=/usr
           python3 xenia-upstream/xenia-build.py buildshaders --target spirv
