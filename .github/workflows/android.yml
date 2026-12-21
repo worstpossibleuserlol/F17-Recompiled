@@ -51,8 +51,9 @@ jobs:
       - name: Prepare pinned Xeo / Xenia sources
         run: |
           test -f runtime/xeo/app/src/main/cpp/CMakeLists.txt
-          # Pin the Xenia source first, then let Xeo initialize its exact submodules
-          # and apply its Android-specific source adaptations.
+          # Initialize Xeo's nested Xenia gitlink, then advance it to the
+          # newer revision compatible with the Android adaptation sources.
+          git -C runtime/xeo submodule update --init --depth 1 xenia-upstream
           bash scripts/pin_xenia_canary.sh
           python3 scripts/patch_xeo_setup.py
           bash runtime/xeo/setup.sh
