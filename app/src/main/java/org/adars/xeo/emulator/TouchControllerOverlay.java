@@ -66,6 +66,8 @@ public class TouchControllerOverlay extends View {
     private boolean mEditMode = false;
     private int mSelectedGroup = -1; // 0=left, 1=right, 2=middle
     private float mDragLastX, mDragLastY;
+    private boolean mEditGestureMoved;
+    private long mLastGuideTapTime;
 
     // Gamepad state
     private int mButtonsState = 0;
@@ -96,6 +98,11 @@ public class TouchControllerOverlay extends View {
     private void init() {
         mPaint.setStrokeWidth(3f);
         loadLayoutSettings();
+    }
+
+    private void setPaintColor(final int color) {
+        mPaint.setColor(color);
+        mPaint.setAlpha(Math.round(Color.alpha(color) * mOpacity));
     }
 
     private void loadLayoutSettings() {
@@ -165,8 +172,6 @@ public class TouchControllerOverlay extends View {
         if (w <= 0 || h <= 0) return;
 
         // Draw active layouts
-        mPaint.setAlpha((int) (255 * mOpacity));
-
         // --- Left Group (Left Stick & D-Pad) ---
         final float leftCenterX = mLeftGroupX * w;
         final float leftCenterY = mLeftGroupY * h;
@@ -195,10 +200,10 @@ public class TouchControllerOverlay extends View {
     private void drawLeftGroup(final Canvas canvas, final float cx, final float cy, final float baseRadius) {
         // --- Left Joystick ---
         mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawCircle(cx, cy, baseRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.argb((int) (100 * mOpacity), 255, 255, 255));
+        setPaintColor(Color.argb(100, 255, 255, 255));
         canvas.drawCircle(cx + mLeftStickTrackX, cy - mLeftStickTrackY, baseRadius * 0.4f, mPaint);
 
         // --- D-Pad ---
@@ -208,7 +213,7 @@ public class TouchControllerOverlay extends View {
         final float dpadRadius = baseRadius * 0.8f;
 
         mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawCircle(dcx, dcy, dpadRadius, mPaint);
 
         // Horizontal and vertical dividers
@@ -217,7 +222,7 @@ public class TouchControllerOverlay extends View {
 
         // Highlight active dpad directions
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.argb((int) (120 * mOpacity), 0, 255, 0));
+        setPaintColor(Color.argb((int) (120 * mOpacity), 0, 255, 0));
         if ((mButtonsState & DPAD_UP) != 0) {
             canvas.drawRect(dcx - dpadRadius * 0.3f, dcy - dpadRadius, dcx + dpadRadius * 0.3f, dcy, mPaint);
         }
@@ -239,10 +244,10 @@ public class TouchControllerOverlay extends View {
         final float rcy = cy;
 
         mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawCircle(rcx, rcy, baseRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.argb((int) (100 * mOpacity), 255, 255, 255));
+        setPaintColor(Color.argb((int) (100 * mOpacity), 255, 255, 255));
         canvas.drawCircle(rcx + mRightStickTrackX, rcy - mRightStickTrackY, baseRadius * 0.4f, mPaint);
 
         // --- Action Buttons A, B, X, Y ---
@@ -264,36 +269,36 @@ public class TouchControllerOverlay extends View {
 
         // A Button
         mPaint.setStyle((mButtonsState & A) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.GREEN);
+        setPaintColor(Color.GREEN);
         canvas.drawCircle(ax, ay, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         mPaint.setTextSize(buttonRadius * 1.2f);
         mPaint.setTextAlign(Paint.Align.CENTER);
         canvas.drawText("A", ax, ay + buttonRadius * 0.4f, mPaint);
 
         // B Button
         mPaint.setStyle((mButtonsState & B) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.RED);
+        setPaintColor(Color.RED);
         canvas.drawCircle(bx, by, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawText("B", bx, by + buttonRadius * 0.4f, mPaint);
 
         // X Button
         mPaint.setStyle((mButtonsState & X) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.BLUE);
+        setPaintColor(Color.BLUE);
         canvas.drawCircle(xx, xy, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawText("X", xx, xy + buttonRadius * 0.4f, mPaint);
 
         // Y Button
         mPaint.setStyle((mButtonsState & Y) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.YELLOW);
+        setPaintColor(Color.YELLOW);
         canvas.drawCircle(yx, yy, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawText("Y", yx, yy + buttonRadius * 0.4f, mPaint);
     }
 
@@ -303,28 +308,28 @@ public class TouchControllerOverlay extends View {
 
         // Guide Button (center)
         mPaint.setStyle((mButtonsState & GUIDE) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.LTGRAY);
+        setPaintColor(Color.LTGRAY);
         canvas.drawCircle(cx, cy, buttonRadius * 1.3f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         mPaint.setTextSize(buttonRadius * 0.8f);
         mPaint.setTextAlign(Paint.Align.CENTER);
         canvas.drawText("X", cx, cy + buttonRadius * 0.3f, mPaint);
 
         // Back Button (left of guide)
         mPaint.setStyle((mButtonsState & BACK) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.GRAY);
+        setPaintColor(Color.GRAY);
         canvas.drawCircle(cx - baseWidth * 0.25f, cy, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawText("<", cx - baseWidth * 0.25f, cy + buttonRadius * 0.35f, mPaint);
 
         // Start Button (right of guide)
         mPaint.setStyle((mButtonsState & START) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.GRAY);
+        setPaintColor(Color.GRAY);
         canvas.drawCircle(cx + baseWidth * 0.25f, cy, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawText(">", cx + baseWidth * 0.25f, cy + buttonRadius * 0.35f, mPaint);
 
         // Left Bumper / Trigger
@@ -335,26 +340,26 @@ public class TouchControllerOverlay extends View {
 
         // Draw Bumpers
         mPaint.setStyle((mButtonsState & LEFT_SHOULDER) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawRoundRect(new RectF(leftBumperX, cy + height, leftBumperX + bumperW, cy + height + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         canvas.drawText("LB", leftBumperX + bumperW * 0.5f, cy + height + bumperH * 0.65f, mPaint);
 
         mPaint.setStyle((mButtonsState & RIGHT_SHOULDER) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawRoundRect(new RectF(rightBumperX, cy + height, rightBumperX + bumperW, cy + height + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         canvas.drawText("RB", rightBumperX + bumperW * 0.5f, cy + height + bumperH * 0.65f, mPaint);
 
         // Draw Triggers (Analog LT / RT)
         mPaint.setStyle(mLeftTrigger > 5 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawRoundRect(new RectF(leftBumperX, cy + height * 2.1f, leftBumperX + bumperW, cy + height * 2.1f + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         canvas.drawText("LT", leftBumperX + bumperW * 0.5f, cy + height * 2.1f + bumperH * 0.65f, mPaint);
 
         mPaint.setStyle(mRightTrigger > 5 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
-        mPaint.setColor(Color.WHITE);
+        setPaintColor(Color.WHITE);
         canvas.drawRoundRect(new RectF(rightBumperX, cy + height * 2.1f, rightBumperX + bumperW, cy + height * 2.1f + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         canvas.drawText("RT", rightBumperX + bumperW * 0.5f, cy + height * 2.1f + bumperH * 0.65f, mPaint);
@@ -365,7 +370,7 @@ public class TouchControllerOverlay extends View {
                                          final float rcx, final float rcy, final float rrad,
                                          final float mcx, final float mcy, final float mwd) {
         mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setColor(Color.RED);
+        setPaintColor(Color.RED);
         mPaint.setStrokeWidth(4f);
 
         // Boundary Left Group
@@ -378,7 +383,7 @@ public class TouchControllerOverlay extends View {
         canvas.drawRect(mcx - mwd * 0.6f, mcy - 50f, mcx + mwd * 0.6f, mcy + 300f, mPaint);
 
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(Color.RED);
+        setPaintColor(Color.RED);
         mPaint.setTextSize(30f);
         canvas.drawText("DRAG GROUPS TO POSITION - DOUBLE TAP GUIDE BUTTON TO EXIT EDIT MODE", w * 0.5f, h - 50f, mPaint);
         mPaint.setStrokeWidth(3f);
@@ -393,6 +398,33 @@ public class TouchControllerOverlay extends View {
         if (w <= 0 || h <= 0) return false;
 
         final int action = event.getActionMasked();
+
+        // ACTION_CANCEL can arrive after the OS interrupts a multi-touch gesture.
+        // Clear every pointer and axis so no virtual control remains held.
+        if (action == MotionEvent.ACTION_CANCEL) {
+            mLeftStickPointerId = -1;
+            mRightStickPointerId = -1;
+            mDpadPointerId = -1;
+            mLeftStickTrackX = 0;
+            mLeftStickTrackY = 0;
+            mRightStickTrackX = 0;
+            mRightStickTrackY = 0;
+            mLX = 0;
+            mLY = 0;
+            mRX = 0;
+            mRY = 0;
+            mButtonsState = 0;
+            mLeftTrigger = 0;
+            mRightTrigger = 0;
+            mSelectedGroup = -1;
+            mEditGestureMoved = false;
+            mLastGuideTapTime = 0;
+            if (mInputListener != null) {
+                mInputListener.onInputChanged(0, 0, 0, 0, 0, 0, 0);
+            }
+            invalidate();
+            return true;
+        }
 
         // Customization Drag & Edit handling
         if (mEditMode) {
@@ -423,12 +455,19 @@ public class TouchControllerOverlay extends View {
             final float tx = event.getX(activeIndex);
             final float ty = event.getY(activeIndex);
 
-            // Double tap Guide to enter edit mode
+            // Double-tap the Guide area to enter layout editing.
+            // A single tap remains a normal Guide-button press.
             final float buttonRadius = height * 0.4f;
-            if (action == MotionEvent.ACTION_DOWN && Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.5f) {
-                mEditMode = true;
-                invalidate();
-                return true;
+            if (action == MotionEvent.ACTION_DOWN
+                    && Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.5f) {
+                long now = event.getEventTime();
+                if (mLastGuideTapTime > 0 && now - mLastGuideTapTime <= 350) {
+                    mLastGuideTapTime = 0;
+                    mEditMode = true;
+                    invalidate();
+                    return true;
+                }
+                mLastGuideTapTime = now;
             }
 
             // Lock Joysticks / Dpad by pointer IDs
@@ -484,7 +523,8 @@ public class TouchControllerOverlay extends View {
         // Perform evaluation of pointer coordinates
         final int pointerCount = event.getPointerCount();
         for (int i = 0; i < pointerCount; i++) {
-            if (action == MotionEvent.ACTION_POINTER_UP && i == event.getActionIndex()) {
+            if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
+                    && i == event.getActionIndex()) {
                 continue;
             }
 
@@ -627,9 +667,13 @@ public class TouchControllerOverlay extends View {
 
             mDragLastX = tx;
             mDragLastY = ty;
+            mEditGestureMoved = false;
         } else if (action == MotionEvent.ACTION_MOVE && mSelectedGroup != -1) {
             final float dx = tx - mDragLastX;
             final float dy = ty - mDragLastY;
+            if (Math.abs(dx) > 0.5f || Math.abs(dy) > 0.5f || event.getPointerCount() > 1) {
+                mEditGestureMoved = true;
+            }
 
             if (event.getPointerCount() == 1) {
                 if (mSelectedGroup == 0) {
@@ -661,7 +705,8 @@ public class TouchControllerOverlay extends View {
             final float midCenterY = mMiddleGroupY * h;
             final float height = 80f * mMiddleGroupScale;
             final float buttonRadius = height * 0.4f;
-            if (mSelectedGroup == 2 && Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.5f) {
+            if (mSelectedGroup == 2 && !mEditGestureMoved
+                    && Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.5f) {
                 mEditMode = false;
                 saveLayoutSettings();
             }
