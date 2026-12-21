@@ -36,6 +36,7 @@ JDK 17, Gradle 8.9, Android SDK 35, NDK 26.1.10909125, CMake 3.22.1, glslang-too
 
 ```sh
 git submodule update --init --depth 1 runtime/xeo
+git -C runtime/xeo submodule update --init --depth 1 xenia-upstream
 bash scripts/pin_xenia_canary.sh
 python3 scripts/patch_xeo_setup.py
 bash runtime/xeo/setup.sh
