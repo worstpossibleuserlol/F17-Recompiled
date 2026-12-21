@@ -10,6 +10,10 @@ if [[ ! -d "$UPSTREAM/.git" ]]; then
   exit 1
 fi
 
+# setup.sh may already have applied Xeo's local Android adaptations.
+# CI owns this fresh checkout, so discard only those generated working-tree edits
+# before switching to the exact upstream source revision.
+git -C "$UPSTREAM" reset --hard
 git -C "$UPSTREAM" fetch --depth 1 origin "$PIN"
 git -C "$UPSTREAM" checkout --detach "$PIN"
 git -C "$UPSTREAM" submodule sync --recursive
