@@ -65,7 +65,12 @@ public final class RuntimeBridge {
             activity.startActivity(intent);
             return true;
         } catch (Exception e) {
-            if (pfd != null && pfd != activeGameDescriptor) try { pfd.close(); } catch (IOException ignored) {}
+            // startActivity can fail after the descriptor has been assigned.
+            // Always release it on failure; otherwise repeated launch attempts leak FDs.
+            if (pfd != null) {
+                try { pfd.close(); } catch (IOException ignored) {}
+                if (pfd == activeGameDescriptor) activeGameDescriptor = null;
+            }
             return false;
         }
     }
