@@ -338,6 +338,10 @@ public class MainActivity extends Activity {
         row(l,title,on?"ON":"OFF",()->{prefs.edit().putBoolean(key,!prefs.getBoolean(key,fallback)).apply();showPage(page);});
     }
     private void pickIso() {
+        // Opening the picker is an explicit return to the launcher, not a
+        // request to automatically resume a previous session.
+        autoLaunchPending = false;
+        prefs.edit().putBoolean("last_session_started", false).apply();
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(i,PICK_ISO);
@@ -566,6 +570,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton("CANCEL",null).setPositiveButton("FORGET",(d,w)->{clearIso();showPage("storage");}).show();
     }
     private void clearIso() {
+        autoLaunchPending = false;
         if(isoUri!=null)try{getContentResolver().releasePersistableUriPermission(isoUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
         isoUri=null;isoName=null;
         prefs.edit().remove("iso_uri").remove("iso_name").putBoolean("last_session_started",false).apply();
