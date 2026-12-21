@@ -550,5 +550,4 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
     @Override public void onBackPressed(){ navigateBack(); }
-    @Override protected void onDestroy(){ isoExecutor.shutdownNow(); super.onDestroy(); }
 }
