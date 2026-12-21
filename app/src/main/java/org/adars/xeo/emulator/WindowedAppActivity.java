@@ -68,6 +68,7 @@ public abstract class WindowedAppActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (!NATIVE_LIBRARY_LOADED) {
+            markSessionFailed();
             Toast.makeText(this, "Xbox 360 runtime is missing or could not be loaded. Check Diagnostics.",
                     Toast.LENGTH_LONG).show();
             finish();
@@ -81,10 +82,16 @@ public abstract class WindowedAppActivity extends Activity {
             appContext = 0;
         }
         if (appContext == 0) {
+            markSessionFailed();
             Toast.makeText(this, "Xbox 360 runtime could not initialize. Check Diagnostics.",
                     Toast.LENGTH_LONG).show();
             finish();
         }
+    }
+
+    private void markSessionFailed() {
+        getSharedPreferences("f17_settings", MODE_PRIVATE)
+                .edit().putBoolean("last_session_started", false).apply();
     }
 
     @Override protected void onDestroy() {
