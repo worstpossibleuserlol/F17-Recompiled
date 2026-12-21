@@ -4,20 +4,25 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
 UPSTREAM="$ROOT/runtime/xeo/xenia-upstream"
 PIN="95a5c3ee250f80c3b9d139658649d9ffb6db3eec"
+REMOTE="https://github.com/xenia-canary/xenia-canary.git"
 
 if [[ ! -d "$UPSTREAM/.git" ]]; then
-  echo "Xenia Canary checkout is missing; run runtime/xeo/setup.sh first." >&2
-  exit 1
+  if [[ -e "$UPSTREAM" ]]; then
+    echo "Refusing to replace unexpected Xenia directory: $UPSTREAM" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$UPSTREAM")"
+  git clone --no-checkout "$REMOTE" "$UPSTREAM"
 fi
 
-# setup.sh may already have applied Xeo's local Android adaptations.
-# CI owns this fresh checkout, so discard only those generated working-tree edits
-# before switching to the exact upstream source revision.
-git -C "$UPSTREAM" reset --hard
+# Xeo's setup script may have copied Android-specific edits into this checkout.
+# CI owns this workspace; discard only generated working-tree changes before pinning.
+if git -C "$UPSTREAM" rev-parse --verify HEAD >/dev/null 2>&1; then
+  git -C "$UPSTREAM" reset --hard
+fi
+
 git -C "$UPSTREAM" fetch --depth 1 origin "$PIN"
 git -C "$UPSTREAM" checkout --detach "$PIN"
-git -C "$UPSTREAM" submodule sync --recursive
-git -C "$UPSTREAM" submodule update --init --recursive --depth 1
 
 ACTUAL="$(git -C "$UPSTREAM" rev-parse HEAD)"
 if [[ "$ACTUAL" != "$PIN" ]]; then
