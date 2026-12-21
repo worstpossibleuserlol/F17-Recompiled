@@ -399,12 +399,13 @@ public class MainActivity extends Activity {
         }
     }
     private void verifyIsoAsync(Uri uri, boolean showResult) {
-        if(uri==null || isoCheckRunning)return;
+        if(uri==null || (isoCheckRunning && uri.equals(isoCheckUri)))return;
         isoCheckRunning=true;
+        isoCheckUri=uri;
         isoExecutor.execute(() -> {
             RuntimeBridge.Region result=RuntimeBridge.inspectIso(getApplicationContext(),uri);
             runOnUiThread(() -> {
-                isoCheckRunning=false;
+                if(uri.equals(isoCheckUri))isoCheckRunning=false;
                 if(isFinishing() || isDestroyed() || !uri.equals(isoUri))return;
                 isoRegion=result;
                 if("home".equals(page))showPage("home");
