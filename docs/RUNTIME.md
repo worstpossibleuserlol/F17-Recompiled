@@ -3,7 +3,7 @@
 ## Pinned engine
 - Xeo: https://github.com/chuckstation/xeo
 - Xeo commit: `e583bbcde2ceb161701cdf1bdda70f99d4243832`
-- Nested Xenia Canary commit: `95a5c3ee250f80c3b9d139658649d9ffb6db3eec`
+- Nested Xenia Canary commit: `8e45fedec3bcd03c80544721d2be8cff2bb86d6c`
 - License: BSD 3-Clause. Retain `runtime/xeo/LICENSE` and `runtime/xeo/NOTICE.md`.
 - Xeo's repository is archived; treat it as a pinned research baseline requiring review before release.
 
