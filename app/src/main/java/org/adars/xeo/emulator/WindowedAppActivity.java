@@ -11,7 +11,18 @@ import android.widget.Toast;
 /** Xeo/Xenia JNI lifecycle bridge. Keep this package and native method names unchanged. */
 public abstract class WindowedAppActivity extends Activity {
     public static final String EXTRA_CVARS = "org.adars.xeo.WindowedAppActivity.EXTRA_CVARS";
-    static { System.loadLibrary("xeo"); }
+    private static final boolean NATIVE_LIBRARY_LOADED;
+    static {
+        boolean loaded;
+        try {
+            System.loadLibrary("xeo");
+            loaded = true;
+        } catch (LinkageError | SecurityException error) {
+            loaded = false;
+            android.util.Log.e("F17Runtime", "Unable to load native Xenia runtime", error);
+        }
+        NATIVE_LIBRARY_LOADED = loaded;
+    }
 
     private native long nativeInitialize(String identifier, AssetManager assets, Bundle cvars);
     private native void nativeDestroy(long context);
@@ -56,8 +67,19 @@ public abstract class WindowedAppActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        appContext = nativeInitialize(getWindowedAppIdentifier(), getAssets(),
-                getIntent().getBundleExtra(EXTRA_CVARS));
+        if (!NATIVE_LIBRARY_LOADED) {
+            Toast.makeText(this, "Xbox 360 runtime is missing or could not be loaded. Check Diagnostics.",
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        try {
+            appContext = nativeInitialize(getWindowedAppIdentifier(), getAssets(),
+                    getIntent().getBundleExtra(EXTRA_CVARS));
+        } catch (LinkageError | RuntimeException error) {
+            android.util.Log.e("F17Runtime", "Native runtime initialization failed", error);
+            appContext = 0;
+        }
         if (appContext == 0) {
             Toast.makeText(this, "Xbox 360 runtime could not initialize. Check Diagnostics.",
                     Toast.LENGTH_LONG).show();
