@@ -26,6 +26,8 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,6 +43,8 @@ public class MainActivity extends Activity {
     private RuntimeBridge.Region isoRegion = RuntimeBridge.Region.UNKNOWN;
     private boolean isoCheckRunning;
     private final ExecutorService isoExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService modExecutor = Executors.newSingleThreadExecutor();
+    private AlertDialog modImportDialog;
     private static final int PICK_ISO = 1, PICK_MODS = 2, PICK_PROFILE = 3;
 
     @Override public void onCreate(Bundle b) {
@@ -65,6 +69,11 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         isoExecutor.shutdownNow();
+        modExecutor.shutdownNow();
+        if (modImportDialog != null) {
+            modImportDialog.dismiss();
+            modImportDialog = null;
+        }
         super.onDestroy();
     }
 
@@ -365,19 +374,66 @@ public class MainActivity extends Activity {
         verifyIsoAsync(uri, true);
     }
     private void importMods(Intent data) {
-        int count=0;StringBuilder failures=new StringBuilder();
-        try {
-            if(data.getClipData()!=null) {
-                for(int x=0;x<data.getClipData().getItemCount();x++) {
-                    Uri u=data.getClipData().getItemAt(x).getUri();
-                    try { ModStore.importFile(this,u);count++; }
-                    catch(Exception e){failures.append(displayName(u)).append(": ").append(e.getMessage()).append("\n");}
+        final List<Uri> selected = new ArrayList<>();
+        if (data.getClipData() != null) {
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                Uri uri = data.getClipData().getItemAt(i).getUri();
+                if (uri != null && !selected.contains(uri)) selected.add(uri);
+            }
+        } else if (data.getData() != null) {
+            selected.add(data.getData());
+        }
+        if (selected.isEmpty()) {
+            info("Mod import", "No files were selected.");
+            showPage("mods");
+            return;
+        }
+
+        final List<String> names = new ArrayList<>();
+        for (Uri uri : selected) {
+            String name = displayName(uri);
+            names.add(name == null || name.trim().isEmpty() ? "Unknown file" : name);
+        }
+
+        modImportDialog = new AlertDialog.Builder(this)
+                .setTitle("IMPORTING MODS")
+                .setMessage("Copying " + selected.size()
+                        + " file(s) into F17 private storage. Keep the app open.")
+                .setCancelable(false)
+                .create();
+        modImportDialog.show();
+
+        modExecutor.execute(() -> {
+            int imported = 0;
+            StringBuilder failures = new StringBuilder();
+            for (int i = 0; i < selected.size(); i++) {
+                try {
+                    ModStore.importFile(getApplicationContext(), selected.get(i));
+                    imported++;
+                } catch (Exception e) {
+                    if (failures.length() < 2400) {
+                        String reason = e.getMessage();
+                        failures.append(names.get(i)).append(": ")
+                                .append(reason == null ? "Import failed" : reason)
+                                .append("\n");
+                    }
                 }
-            } else if(data.getData()!=null) {ModStore.importFile(this,data.getData());count++;}
-        } catch(Exception e){failures.append(e.getMessage());}
-        String message=count+" mod file(s) imported.";
-        if(failures.length()>0)message+="\nSkipped:\n"+failures;
-        info("Mod import",message);showPage("mods");
+            }
+
+            final int completed = imported;
+            final String failed = failures.toString();
+            runOnUiThread(() -> {
+                if (modImportDialog != null) {
+                    modImportDialog.dismiss();
+                    modImportDialog = null;
+                }
+                if (isFinishing() || isDestroyed()) return;
+                String message = completed + " mod file(s) imported.";
+                if (!failed.isEmpty()) message += "\nSkipped:\n" + failed;
+                info("Mod import", message);
+                showPage("mods");
+            });
+        });
     }
     private void importProfile(Uri uri) {
         String name=displayName(uri);
