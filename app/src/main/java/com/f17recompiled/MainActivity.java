@@ -47,7 +47,6 @@ public class MainActivity extends Activity {
         restoreIso();
         buildShell();
         showPage("home");
-        maybeResume();
     }
     @Override public void onResume() {
         super.onResume();
