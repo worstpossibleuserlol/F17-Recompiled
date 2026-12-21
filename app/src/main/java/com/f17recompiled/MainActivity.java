@@ -67,8 +67,8 @@ public class MainActivity extends Activity {
         header.addView(brand, new LinearLayout.LayoutParams(0, dp(40), 1));
         header.addView(text("XBOX 360  /  ANDROID", 10, MUTED, true));
         shell.addView(header);
-        View line = new View(this); line.setBackgroundColor(0xFF292929);
-        shell.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
+        View line = new View(this); line.setBackgroundColor(accent());
+        shell.addView(line, new LinearLayout.LayoutParams(-1, dp(2)));
         host = new FrameLayout(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1);
         lp.topMargin = dp(8); shell.addView(host, lp);
@@ -264,9 +264,19 @@ public class MainActivity extends Activity {
     }
     private LinearLayout page(String title,String subtitle) {
         LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(8),dp(7),dp(8),dp(4));
-        TextView h=text(title,18,WHITE,true); h.setLetterSpacing(.04f); l.addView(h);
+        LinearLayout heading=new LinearLayout(this); heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView h=text(title,18,WHITE,true); h.setLetterSpacing(.04f);
+        heading.addView(h,new LinearLayout.LayoutParams(0,-2,1));
+        if(!"home".equals(page)) {
+            TextView back=text("‹  BACK",10,accent(),true);
+            back.setPadding(dp(12),dp(8),dp(12),dp(8));
+            back.setBackground(panel(true));
+            back.setOnClickListener(v->showPage("settings".equals(page)||"customize".equals(page)||"about".equals(page)?"home":"settings"));
+            heading.addView(back);
+        }
+        l.addView(heading);
         TextView s=text(subtitle,10,MUTED,false); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.topMargin=dp(3);p.bottomMargin=dp(9);l.addView(s,p);return l;
+        p.topMargin=dp(5);p.bottomMargin=dp(10);l.addView(s,p);return l;
     }
     private View scroll(LinearLayout content) {
         ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setClipToPadding(false);
@@ -444,7 +454,7 @@ public class MainActivity extends Activity {
     private String launchBlockedReason() {
         if(isoUri==null||!readable(isoUri)) return "Import the FIFA 17 USA ISO first";
         RuntimeBridge.Region region=RuntimeBridge.inspectIso(this,isoUri);
-        if(region==RuntimeBridge.Region.OTHER) return "Wrong region · NTSC-U required";
+        if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 USA required";
         if(region!=RuntimeBridge.Region.USA) return "USA region not verified";
         if(!RuntimeBridge.isReady(this)) return "Runtime unavailable · check Vulkan";
         return "Ready";
