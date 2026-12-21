@@ -1,4 +1,4 @@
-name: F17 Android CI
+name: F17 Android + Xenia Runtime CI
 on:
   push:
     branches: [feature/android-app-shell, feature/runtime-foundation, main]
@@ -9,10 +9,12 @@ permissions:
   contents: read
 jobs:
   android:
-    name: Build, test and lint
+    name: Build, test and lint (ARM64 + Xenia)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -20,7 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
-      - name: Use preinstalled Android SDK
+      - name: Install Android SDK, NDK and CMake
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -30,16 +32,37 @@ jobs:
           set +o pipefail
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           set -o pipefail
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;26.1.10909125" "cmake;3.22.1"
+      - name: Install shader build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools spirv-tools
+      - name: Prepare pinned Xeo / Xenia sources
+        run: |
+          test -f runtime/xeo/app/src/main/cpp/CMakeLists.txt
+          test -d runtime/xeo/xenia-upstream/src
+          bash runtime/xeo/setup.sh
+          cd runtime/xeo
+          export VULKAN_SDK=/usr
+          python3 xenia-upstream/xenia-build.py buildshaders --target spirv
+      - name: Build debug APK with native runtime
+        run: |
+          export CMAKE_BUILD_PARALLEL_LEVEL=2
+          ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 --stacktrace
       - name: Android lint
-        run: ./gradlew :app:lintDebug --no-daemon --stacktrace
+        run: ./gradlew :app:lintDebug --no-daemon --max-workers=2 --stacktrace
+      - name: Verify packaged ARM64 runtime
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libxeo\.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: F17-Recompiled-debug
+          name: F17-Recompiled-runtime-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
