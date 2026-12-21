@@ -102,9 +102,11 @@ public final class ModStore {
     static String safeName(String raw) {
         if (raw == null) raw = "imported-mod.bin";
         String s = raw.replaceAll("[^A-Za-z0-9._() -]", "_").replace("..", "_").trim();
+        if (s.length() > 120) s = s.substring(s.length() - 120);
+        // Truncation can expose a dot at the new beginning; strip again.
         while (s.startsWith(".")) s = s.substring(1);
         if (s.isEmpty()) s = "imported-mod.bin";
-        return s.length() > 120 ? s.substring(s.length() - 120) : s;
+        return s;
     }
     static File uniqueFile(File dir, String name) {
         File f = new File(dir, name);
