@@ -52,6 +52,8 @@ jobs:
           # then initializes Xenia's own required submodules before shader generation.
           bash runtime/xeo/setup.sh
           bash scripts/pin_xenia_canary.sh
+          # Reapply Xeo's Android-specific source adaptations on the pinned commit.
+          bash runtime/xeo/setup.sh
           python3 scripts/patch_xenia_android.py
           test -d runtime/xeo/xenia-upstream/src
           test -d runtime/xeo/src
