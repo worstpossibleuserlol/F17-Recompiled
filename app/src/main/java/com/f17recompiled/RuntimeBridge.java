@@ -1,18 +1,78 @@
 package com.f17recompiled;
-
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.FeatureInfo;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import org.adars.xeo.emulator.EmulatorActivity;
+import org.adars.xeo.emulator.WindowedAppActivity;
+import java.io.File;
+import java.io.IOException;
 
-/** Boundary for the future native Xbox 360 engine. */
+/** F17 bridge to the Xeo/Xenia native engine packaged inside this APK. */
 public final class RuntimeBridge {
     public enum Region { USA, OTHER, UNKNOWN }
+    private static ParcelFileDescriptor activeGameDescriptor;
     private RuntimeBridge() {}
 
-    // Kept false until the engine, JNI and real region parser are integrated.
-    public static boolean isReady(Context context) { return false; }
-    public static Region inspectIso(Context context, Uri uri) { return Region.UNKNOWN; }
-    public static boolean launch(Context context, Uri uri) { return false; }
-    public static String unavailableReason() {
-        return "The Xbox 360 runtime is not connected to this Android app yet.";
+    public static synchronized boolean isReady(Context context) {
+        if (!hasArm64() || !hasVulkan10(context)) return false;
+        File lib = new File(context.getApplicationInfo().nativeLibraryDir, "libxeo.so");
+        return lib.isFile() && lib.length() > 0;
+    }
+    public static synchronized String unavailableReason(Context context) {
+        if (!hasArm64()) return "This runtime requires a 64-bit ARM64 Android device.";
+        if (!hasVulkan10(context)) return "A Vulkan 1.0-capable GPU and driver are required.";
+        File lib = new File(context.getApplicationInfo().nativeLibraryDir, "libxeo.so");
+        return (!lib.isFile() || lib.length() == 0)
+                ? "The Xenia native runtime is missing from this APK build." : "Runtime available.";
+    }
+    private static boolean hasArm64() {
+        for (String abi : Build.SUPPORTED_ABIS) if ("arm64-v8a".equals(abi)) return true;
+        return false;
+    }
+    private static boolean hasVulkan10(Context context) {
+        for (FeatureInfo f : context.getPackageManager().getSystemAvailableFeatures())
+            if ("android.hardware.vulkan.version".equals(f.name)) return f.version >= 0x00400000;
+        return false;
+    }
+    public static Region inspectIso(Context c, Uri uri) {
+        switch (IsoRegionVerifier.inspect(c, uri)) {
+            case USA: return Region.USA;
+            case OTHER: return Region.OTHER;
+            default: return Region.UNKNOWN;
+        }
+    }
+    public static synchronized boolean launch(Activity activity, Uri uri,
+                                               android.content.SharedPreferences prefs) {
+        if (!isReady(activity) || inspectIso(activity, uri) != Region.USA) return false;
+        ParcelFileDescriptor pfd = null;
+        try {
+            pfd = activity.getContentResolver().openFileDescriptor(uri, "r");
+            if (pfd == null) return false;
+            String target = "/proc/self/fd/" + pfd.getFd();
+            if (!new File(target).canRead()) { pfd.close(); return false; }
+            Bundle cvars = new Bundle();
+            cvars.putString("target", target);
+            Intent intent = new Intent(activity, EmulatorActivity.class);
+            intent.putExtra(WindowedAppActivity.EXTRA_CVARS, cvars);
+            intent.putExtra(EmulatorActivity.EXTRA_TOUCH_CONTROLS, prefs.getBoolean("touch", true));
+            closeGameFile();
+            activeGameDescriptor = pfd;
+            activity.startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            if (pfd != null && pfd != activeGameDescriptor) try { pfd.close(); } catch (IOException ignored) {}
+            return false;
+        }
+    }
+    public static synchronized void closeGameFile() {
+        if (activeGameDescriptor != null) {
+            try { activeGameDescriptor.close(); } catch (IOException ignored) {}
+            activeGameDescriptor = null;
+        }
     }
 }
