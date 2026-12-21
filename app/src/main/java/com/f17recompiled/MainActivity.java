@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
         showPage("home");
         // After a successful first launch, reopening F17 boots the saved game
         // directly once the persisted ISO is verified again.
-        autoLaunchPending = prefs.getBoolean("last_session_started", false) && isoUri != null;
+        autoLaunchPending = prefs.getInt("startup", 0) == 1\n                && prefs.getBoolean("last_session_started", false) && isoUri != null;
         if (autoLaunchPending && isoRegion == RuntimeBridge.Region.USA) {
             autoLaunchPending = false;
             launchGame();
@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
     private View customize() {
         LinearLayout l=page("CUSTOMIZE","Traditional gaming UI. Keep it simple.");
         choice(l,"THEME","theme",new String[]{"Classic Black","Charcoal"},0);
-        choice(l,"ACCENT COLOUR","accent",new String[]{"FIFA Yellow","Red","Blue","White"},0);
+        choice(l,"ACCENT COLOUR","accent",new String[]{"Red","FIFA Yellow","Blue","White"},0);
         choice(l,"LAYOUT DENSITY","density",new String[]{"Comfortable","Compact"},0);
         choice(l,"BUTTON SHAPE","shape",new String[]{"Square","Slightly rounded"},1);
         toggle(l,"MENU ANIMATIONS","motion",true);
@@ -637,13 +637,14 @@ public class MainActivity extends Activity {
                 .setMessage("Resets settings only. ISO selection and imported mods remain untouched.")
                 .setNegativeButton("CANCEL",null).setPositiveButton("RESTORE",(d,w)->{
                     String uri=prefs.getString("iso_uri",null), name=prefs.getString("iso_name",null);
+                    autoLaunchPending = false;
                     prefs.edit().clear().putString("iso_uri",uri).putString("iso_name",name).apply();
                     showPage("customize");
                 }).show();
     }
     private int accent() {
         switch(prefs.getInt("accent",0)){
-            case 1:return 0xFFFF4B4B;
+            case 1:return 0xFFFFD900;
             case 2:return 0xFF4D9BFF;
             case 3:return 0xFFF1F1F1;
             default:return 0xFFE34B4B;
