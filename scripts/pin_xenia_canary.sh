@@ -6,7 +6,7 @@ UPSTREAM="$ROOT/runtime/xeo/xenia-upstream"
 PIN="8e45fedec3bcd03c80544721d2be8cff2bb86d6c"
 REMOTE="https://github.com/xenia-canary/xenia-canary.git"
 
-if [[ ! -d "$UPSTREAM/.git" ]]; then
+if [[ ! -e "$UPSTREAM/.git" ]]; then
   if [[ -e "$UPSTREAM" ]]; then
     echo "Refusing to replace unexpected Xenia directory: $UPSTREAM" >&2
     exit 1
