@@ -49,8 +49,10 @@ public class MainActivity extends Activity {
         Window w = getWindow();
         w.setStatusBarColor(BG); w.setNavigationBarColor(BG);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        restoreIso();
+        // Construct the host before starting the asynchronous ISO inspection.
+        // A fast provider response must never try to render into a null host.
         buildShell();
+        restoreIso();
         showPage("home");
     }
     @Override public void onResume() {
