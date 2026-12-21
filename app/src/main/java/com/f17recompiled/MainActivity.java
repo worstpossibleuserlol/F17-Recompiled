@@ -249,14 +249,14 @@ public class MainActivity extends Activity {
         toggle(l,"MENU ANIMATIONS","motion",true);
         toggle(l,"INTERFACE SOUNDS","ui_sounds",false);
         toggle(l,"SHOW FPS COUNTER","show_fps",true);
-        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open menu","Resume last game"},1);
+        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open menu","Resume last game"},0);
         row(l,"RESTORE DEFAULTS","Reset settings; keep ISO and imported mods",this::restoreDefaults);
         return scroll(l);
     }
     private View about() {
         LinearLayout l=page("ABOUT","An independent Android project.");
         row(l,"APP NAME","F17 Recompiled",()->{});
-        row(l,"VERSION","0.1.0-alpha · Android ARM64 target",()->{});
+        row(l,"VERSION","0.2.0-alpha · Android ARM64 target",()->{});
         row(l,"GITHUB REPOSITORY","worstpossibleuserlol/F17-Recompiled",()->openUrl(REPO));
         row(l,"RUNTIME RESEARCH","Xeo / Xenia Canary · third-party project",()->openUrl("https://github.com/chuckstation/xeo"));
         note(l,"F17 Recompiled is not affiliated with or endorsed by EA, Microsoft or Xbox. FIFA and Xbox trademarks belong to their respective owners. Use legally obtained game files and mods you have permission to use.");
@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
             TextView back=text("‹  BACK",10,accent(),true);
             back.setPadding(dp(12),dp(8),dp(12),dp(8));
             back.setBackground(panel(true));
-            back.setOnClickListener(v->showPage("settings".equals(page)||"customize".equals(page)||"about".equals(page)?"home":"settings"));
+            back.setOnClickListener(v->navigateBack());
             heading.addView(back);
         }
         l.addView(heading);
@@ -502,5 +502,5 @@ public class MainActivity extends Activity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
         catch(Exception e){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}
     }
-    @Override public void onBackPressed(){if(!"home".equals(page))showPage("home");else super.onBackPressed();}
+    private void navigateBack() {\n        if ("settings".equals(page) || "customize".equals(page) || "about".equals(page)) showPage("home");\n        else if (!"home".equals(page)) showPage("settings");\n        else super.onBackPressed();\n    }\n    @Override public void onBackPressed(){navigateBack();}
 }
