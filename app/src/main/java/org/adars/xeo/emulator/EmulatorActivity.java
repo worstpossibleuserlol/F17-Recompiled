@@ -55,7 +55,11 @@ public final class EmulatorActivity extends WindowedAppActivity {
         new AlertDialog.Builder(this).setTitle("Exit FIFA 17?")
                 .setMessage("Close this game session and return to F17 Recompiled?")
                 .setNegativeButton("CANCEL", null)
-                .setPositiveButton("EXIT", (d, w) -> finish()).show();
+                .setPositiveButton("EXIT", (d, w) -> {
+                    getSharedPreferences("f17_settings", MODE_PRIVATE).edit()
+                            .putBoolean("last_session_started", false).apply();
+                    finish();
+                }).show();
     }
     @Override protected void onDestroy() {
         super.onDestroy();
