@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
 UPSTREAM="$ROOT/runtime/xeo/xenia-upstream"
-PIN="95a5c3ee250f80c3b9d139658649d9ffb6db3eec"
+PIN="8e45fedec3bcd03c80544721d2be8cff2bb86d6c"
 REMOTE="https://github.com/xenia-canary/xenia-canary.git"
 
 if [[ ! -d "$UPSTREAM/.git" ]]; then
