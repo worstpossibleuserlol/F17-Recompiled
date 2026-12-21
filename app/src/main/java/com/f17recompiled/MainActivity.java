@@ -344,21 +344,13 @@ public class MainActivity extends Activity {
             return;
         }
 
-        RuntimeBridge.Region region = RuntimeBridge.inspectIso(this, uri);
-        if(region == RuntimeBridge.Region.OTHER) {
-            info("Wrong game or region","F17 requires the FIFA 17 Xbox 360 title ID and NTSC-U region in default.xex metadata.");
-            showPage("home");
-            return;
-        }
-
         isoUri=uri;
         isoName=name;
+        isoRegion=RuntimeBridge.Region.UNKNOWN;
         prefs.edit().putString("iso_uri",uri.toString()).putString("iso_name",name)
                 .putBoolean("last_session_started",false).apply();
         showPage("home");
-        info("ISO imported", region == RuntimeBridge.Region.USA
-                ? name + "\\nNTSC-U region verified from default.xex."
-                : name + "\\nRegion metadata could not be verified. Launch remains disabled.");
+        verifyIsoAsync(uri, true);
     }
     private void importMods(Intent data) {
         int count=0;StringBuilder failures=new StringBuilder();
@@ -406,11 +398,33 @@ public class MainActivity extends Activity {
             info("Profile import failed",e.getMessage()==null?"Invalid JSON":e.getMessage());
         }
     }
+    private void verifyIsoAsync(Uri uri, boolean showResult) {
+        if(uri==null || isoCheckRunning)return;
+        isoCheckRunning=true;
+        isoExecutor.execute(() -> {
+            RuntimeBridge.Region result=RuntimeBridge.inspectIso(getApplicationContext(),uri);
+            runOnUiThread(() -> {
+                isoCheckRunning=false;
+                if(isFinishing() || isDestroyed() || !uri.equals(isoUri))return;
+                isoRegion=result;
+                if("home".equals(page))showPage("home");
+                if(showResult) {
+                    if(result==RuntimeBridge.Region.USA)
+                        info("ISO verified",isoName+"\nFIFA 17 NTSC-U metadata verified.");
+                    else if(result==RuntimeBridge.Region.OTHER)
+                        info("Wrong game or region","F17 requires the FIFA 17 Xbox 360 title ID and NTSC-U region.");
+                    else
+                        info("ISO not verified","The image could not be fully checked. Launch remains disabled.");
+                }
+            });
+        });
+    }
+
     private void restoreIso() {
         String stored=prefs.getString("iso_uri",null);
-        if(stored==null){isoUri=null;isoName=null;return;}
+        if(stored==null){isoUri=null;isoName=null;isoRegion=RuntimeBridge.Region.UNKNOWN;return;}
         Uri u=Uri.parse(stored);
-        if(readable(u)){isoUri=u;isoName=prefs.getString("iso_name",displayName(u));}
+        if(readable(u)){isoUri=u;isoName=prefs.getString("iso_name",displayName(u));if(isoRegion==RuntimeBridge.Region.UNKNOWN)verifyIsoAsync(u,false);}
         else clearIso();
     }
     private String displayName(Uri u) {
@@ -451,8 +465,9 @@ public class MainActivity extends Activity {
             showPage("home");
             return;
         }
-        if(RuntimeBridge.inspectIso(this,isoUri)!=RuntimeBridge.Region.USA) {
-            info("USA region required","F17 could not verify NTSC-U from default.xex security metadata.");
+        if(isoRegion!=RuntimeBridge.Region.USA) {
+            if(!isoCheckRunning)verifyIsoAsync(isoUri,true);
+            info("ISO verification pending","F17 must verify the FIFA 17 USA image before launching.");
             showPage("home");
             return;
         }
@@ -469,7 +484,7 @@ public class MainActivity extends Activity {
 
     private String launchBlockedReason() {
         if(isoUri==null||!readable(isoUri)) return "Import the FIFA 17 USA ISO first";
-        RuntimeBridge.Region region=RuntimeBridge.inspectIso(this,isoUri);
+        RuntimeBridge.Region region=isoRegion;
         if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 USA required";
         if(region!=RuntimeBridge.Region.USA) return "USA region not verified";
         if(!RuntimeBridge.isReady(this)) return "Runtime unavailable · check Vulkan";
@@ -479,7 +494,7 @@ public class MainActivity extends Activity {
     private String isoStatus() {
         if(isoUri==null)return "NO ISO IMPORTED";
         if(!readable(isoUri))return "ACCESS LOST · RE-IMPORT";
-        RuntimeBridge.Region r=RuntimeBridge.inspectIso(this,isoUri);
+        RuntimeBridge.Region r=isoRegion;
         if(r==RuntimeBridge.Region.USA)return "USA REGION VERIFIED";
         if(r==RuntimeBridge.Region.OTHER)return "WRONG GAME/REGION · FIFA 17 USA REQUIRED";
         return "IMPORTED · USA REGION CHECK PENDING";
@@ -524,4 +539,5 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
     @Override public void onBackPressed(){ navigateBack(); }
+    @Override protected void onDestroy(){ isoExecutor.shutdownNow(); super.onDestroy(); }
 }
