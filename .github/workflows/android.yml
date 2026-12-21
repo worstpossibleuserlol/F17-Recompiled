@@ -51,6 +51,7 @@ jobs:
           # setup.sh fetches Xenia Canary when the nested upstream checkout is absent,
           # then initializes Xenia's own required submodules before shader generation.
           bash runtime/xeo/setup.sh
+          bash scripts/pin_xenia_canary.sh
           python3 scripts/patch_xenia_android.py
           test -d runtime/xeo/xenia-upstream/src
           test -d runtime/xeo/src
