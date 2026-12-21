@@ -48,7 +48,7 @@ public final class RuntimeBridge {
     }
     public static synchronized boolean launch(Activity activity, Uri uri,
                                                android.content.SharedPreferences prefs) {
-        if (!isReady(activity) || inspectIso(activity, uri) != Region.USA) return false;
+        if (!isReady(activity) || uri == null) return false;
         ParcelFileDescriptor pfd = null;
         try {
             pfd = activity.getContentResolver().openFileDescriptor(uri, "r");
