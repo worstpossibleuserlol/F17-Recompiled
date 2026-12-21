@@ -386,6 +386,16 @@ public class MainActivity extends Activity {
             return;
         }
 
+        // The new selection is durable and readable; release the previous
+        // document grant so repeated ISO changes do not accumulate permissions.
+        if (isoUri != null && !isoUri.equals(uri)) {
+            try {
+                getContentResolver().releasePersistableUriPermission(
+                        isoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException ignored) {
+                // The old document may already have revoked its grant.
+            }
+        }
         isoUri=uri;
         isoName=name;
         isoRegion=RuntimeBridge.Region.UNKNOWN;
