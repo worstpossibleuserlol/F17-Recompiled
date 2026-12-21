@@ -1,35 +1,37 @@
 # F17 Recompiled
 
-**F17 Recompiled** is an Android ARM64 project for a landscape-only FIFA 17 Xbox 360 (USA) experience. The app has a clean black interface with FIFA-yellow accents, persistent ISO selection, graphics and FPS preferences, controller configuration, customization, diagnostics and a private user-mod library.
+**F17 Recompiled** is an Android ARM64 application integrating the Xeo Android port of Xenia Canary as its Xbox 360 execution backend. It keeps its own minimal black-and-yellow, landscape-only interface, ISO import flow, settings, customization, touch/gamepad controls and private mod library.
 
-**Status:** Android front end and import/settings foundation. The Xbox 360 runtime adapter is intentionally disabled until the engine is integrated and verified. Importing an ISO does not yet prove its region or make FIFA 17 playable.
+> **Status:** Native runtime integration is wired into the Android project and the debug APK build now compiles Xeo's CMake target. The latest native build has not yet been confirmed. FIFA 17 compatibility is unverified.
 
 ## Main menu
-- **Launch** — attempts execution only after a runtime is connected and the image is verified as USA.
-- **Import ISO** — choose a user-owned Xbox 360 ISO through Android's document picker. Persistent read access is retained when supported.
-- **Customize** — theme, accent, layout density, button shape, restrained transitions, UI sounds, FPS overlay preference and startup behaviour.
-- **Settings** — display/graphics, drivers, performance, controls, audio, storage, mods and diagnostics.
-- **About** — project information and this repository link.
+- **Launch** — enabled only when the Xenia library is packaged, Vulkan 1.0 is available, and the imported image's `default.xex` security metadata is NTSC-U.
+- **Import ISO** — Android document picker with persistent read access. The ISO is not copied or modified.
+- **Customize** — black/charcoal themes, accent colour, density, button style and restrained transitions.
+- **Settings** — graphics, drivers, performance, controller, audio, storage, mods and diagnostics.
+- **About** — project information and repository link.
+
+## Runtime
+Xeo is pinned as a submodule at `runtime/xeo`; its Xenia Canary source is pinned as a nested submodule. F17 builds the upstream CMake project into `libxeo.so` and hosts the native window bridge inside F17's own Android application. See [docs/RUNTIME.md](docs/RUNTIME.md).
+
+## ISO checks
+F17 performs a read-only XDVDFS scan of common Xbox 360 partition layouts, locates `default.xex`, and reads the XEX2 security-block region field. Only NTSC-U (`0x000000FF`) is accepted as USA. Unknown and malformed files remain unlaunchable. This lightweight parser is not a cryptographic authenticity check.
 
 ## Mods
-Import multiple files into the private F17 app directory. F17 does not execute, extract, patch or overwrite imported files. Users can select and delete imported copies. Actual mod mounting is pending runtime-specific support and a documented supported-format list.
-
-## File safety
-- No broad storage permission is requested; Android's Storage Access Framework is used.
-- The ISO remains in its original location; F17 stores its URI and display name.
-- If a document grant is lost, the saved reference is cleared and the app remains on the menu.
-- Driver imports accept validated JSON profiles only. F17 does not install native driver binaries.
-- Settings are preferences until a connected runtime consumes them.
+Users can import multiple personal Xbox 360 mod files into F17 private storage, select/deselect them and delete the app's copies. Actual mod mounting is **not yet implemented**. Importing a file does not mean Xenia applies it; F17 does not patch the source ISO.
 
 ## Build
-Requirements: JDK 17, Android SDK Platform 35, Android Build Tools 35.0.0 and Gradle 8.9.
-Run the Gradle wrapper task assembleDebug, testDebugUnitTest and lintDebug.
-APK output: app/build/outputs/apk/debug/app-debug.apk.
+Requirements: JDK 17, Gradle 8.9, Android SDK Platform 35, NDK 26.1.10909125, CMake 3.22.1, `glslang-tools` and `spirv-tools`.
 
-## Repository
-https://github.com/worstpossibleuserlol/F17-Recompiled
+```bash
+git submodule update --init --recursive
+bash runtime/xeo/setup.sh
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+```
 
-See the runtime-foundation branch for the pinned upstream runtime research.
+APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions runs the native build, unit tests and lint on the runtime-foundation branch.
 
-## Disclaimer
-F17 Recompiled is independent and is not affiliated with or endorsed by EA, Microsoft or Xbox. FIFA and Xbox are trademarks of their respective owners. Use legally obtained game files and mods you have permission to use.
+## License and trademarks
+Xeo and Xenia Canary use BSD 3-Clause. Keep upstream license and notices when redistributing: `runtime/xeo/LICENSE` and `runtime/xeo/NOTICE.md`. F17 Recompiled is not affiliated with or endorsed by EA, Microsoft or Xbox. Use game images and mods you are legally entitled to use.

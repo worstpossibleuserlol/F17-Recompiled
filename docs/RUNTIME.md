@@ -1,34 +1,34 @@
-# Runtime foundation
+# F17 Recompiled runtime integration
 
-## Pinned candidate: Xeo
+## Pinned engine
+- Xeo: https://github.com/chuckstation/xeo
+- Xeo commit: `e583bbcde2ceb161701cdf1bdda70f99d4243832`
+- Nested Xenia Canary commit: `95a5c3ee250f80c3b9d139658649d9ffb6db3eec`
+- License: BSD 3-Clause. Retain `runtime/xeo/LICENSE` and `runtime/xeo/NOTICE.md`.
+- Xeo's repository is archived; treat it as a pinned research baseline requiring review before release.
 
-F17 tracks Xeo as an unmodified Git submodule at:
+## Integration design
+F17 compiles the upstream CMake project into `libxeo.so` inside its own APK. The Xeo launcher, settings UI and app identity are not imported. F17 supplies the small JNI lifecycle/surface adapters using the exact `org.adars.xeo.emulator` class names expected by Xeo's exported native symbols.
 
-- Repository: https://github.com/chuckstation/xeo
-- Pinned commit: e583bbcde2ceb161701cdf1bdda70f99d4243832
-- Upstream license: BSD 3-Clause (see runtime/xeo/LICENSE and runtime/xeo/NOTICE.md)
-- State at the time of inspection: the GitHub repository is archived.
+F17 opens the selected document read-only and keeps a `ParcelFileDescriptor` alive during the game session. It passes `/proc/self/fd/N` as Xenia's `target` cvar; this avoids making a second copy of a multi-gigabyte ISO. Xeo's original touch-controller overlay and JNI gamepad-state callback are used in the in-game activity.
 
-Xeo describes itself as an Android port of Xenia Canary. Its README lists Android 7+, Vulkan 1.0, ARM64 or x86_64 and legal game dumps in ISO, XEX, STFS or ZAR formats. Its documented native build toolchain includes JDK 17, Android NDK 26.1.10909125, CMake 3.22.1 and Gradle 8.9.
+## USA-region gate
+The read-only inspector checks common raw XISO/XGD1/XGD2/XGD3 partition offsets, validates the XDVDFS volume descriptor, traverses the directory tree to `default.xex`, and reads the XEX2 security block's region field at offset `0x178` relative to the security block. Only NTSC-U `0x000000FF` is accepted as USA. Other region values are rejected; missing/corrupt metadata stays unknown and cannot launch.
 
-## Important integration boundary
+This checks region metadata, not cryptographic authenticity or whether the file is a complete, unmodified retail dump.
 
-The submodule is source research and a pinned dependency candidate; it is not yet connected to F17's app module. Xeo currently uses its own Android application ID, Java package, activities, JNI bridge, native CMake project and Xenia patch layer. It cannot simply be copied into F17 and assumed to work.
+## Current integration limits
+- The source and JNI boundary are integrated; CI must still complete a native build and package `libxeo.so`.
+- A successful native compile does not prove FIFA 17 boots. FIFA 17 USA has not been tested on a physical device.
+- FPS, VSync, resolution and other preferences are not yet mapped to confirmed Xenia cvars. They remain saved UI preferences rather than runtime-effective toggles.
+- Imported mods are kept in private app storage with selected-state management. Xenia mod mounting/load order is not connected yet.
+- Physical-device testing remains required for ISO access, GPU initialization, gameplay, controls, exit, crash recovery and save behavior.
 
-F17's RuntimeBridge remains deliberately disabled until we:
-1. Reconcile the upstream native build and Android manifest with F17's application.
-2. Port the minimum engine/JNI surface without importing Xeo's unrelated UI.
-3. Retain upstream notices and required third-party licenses.
-4. Implement real ISO/container parsing and verify the USA region from game metadata.
-5. Pass F17 graphics, input, audio and selected-mod configuration into the runtime.
-6. Confirm that the engine can launch and run FIFA 17 on an ARM64 Android device.
-
-No compatibility or performance claim is made for FIFA 17 yet. A file extension alone is not proof of region or a valid game dump.
-
-## Initializing the submodule
+## Build
+JDK 17, Gradle 8.9, Android SDK 35, NDK 26.1.10909125, CMake 3.22.1, glslang-tools and spirv-tools.
 
 ```sh
-git submodule update --init --recursive runtime/xeo
+git submodule update --init --recursive
+bash runtime/xeo/setup.sh
+./gradlew :app:assembleDebug
 ```
-
-The upstream Xeo repository is archived, so treat it as a pinned baseline that needs a maintenance and security review before release.

@@ -118,9 +118,11 @@ public class MainActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL); actions.setGravity(Gravity.CENTER_VERTICAL);
         body.addView(actions, new LinearLayout.LayoutParams(0, -1, 1.1f));
-        boolean imported = isoUri != null && readable(isoUri);
-        action(actions, "LAUNCH", imported ? "ISO imported · runtime verification pending" : "Import the USA ISO first",
-                imported, this::launchGame);
+        boolean canLaunch = isoUri != null && readable(isoUri)
+                && RuntimeBridge.inspectIso(this, isoUri) == RuntimeBridge.Region.USA
+                && RuntimeBridge.isReady(this);
+        action(actions, "LAUNCH", canLaunch ? "Start FIFA 17" : launchBlockedReason(),
+                canLaunch, this::launchGame);
         action(actions, "IMPORT ISO", "FIFA 17 Xbox 360 · USA .iso only", true, this::pickIso);
         action(actions, "CUSTOMIZE", "Interface appearance and behaviour", true, () -> showPage("customize"));
         action(actions, "SETTINGS", "Graphics, drivers, controllers, mods and more", true, () -> showPage("settings"));
@@ -235,7 +237,7 @@ public class MainActivity extends Activity {
         row(l,"ANDROID",Build.VERSION.RELEASE+" · API "+Build.VERSION.SDK_INT,()->{});
         row(l,"PRIMARY ABI",Build.SUPPORTED_ABIS.length==0?"Unknown":Build.SUPPORTED_ABIS[0],()->{});
         row(l,"VULKAN",vulkan(),()->info("Vulkan",vulkan()));
-        row(l,"RUNTIME",RuntimeBridge.isReady(this)?"Connected":"Not connected",()->info("Runtime",RuntimeBridge.unavailableReason()));
+        row(l,"RUNTIME",RuntimeBridge.isReady(this)?"Connected":"Not connected",()->info("Runtime",RuntimeBridge.unavailableReason(this)));
         row(l,"ISO",isoStatus(),()->{});
         return scroll(l);
     }
@@ -319,15 +321,35 @@ public class MainActivity extends Activity {
     private void importIso(Uri uri,int flags) {
         String name=displayName(uri);
         if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".iso")) {
-            info("Wrong file type","Select the FIFA 17 Xbox 360 USA-region .iso. The menu remains open.");showPage("home");return;
+            info("Wrong file type","Select the FIFA 17 Xbox 360 USA-region .iso. The menu remains open.");
+            showPage("home");
+            return;
         }
-        try { getContentResolver().takePersistableUriPermission(uri,flags&Intent.FLAG_GRANT_READ_URI_PERMISSION); }
-        catch(SecurityException ignored) {}
-        if(!readable(uri)){info("File access failed","Android could not retain read access. Choose the file again.");showPage("home");return;}
-        isoUri=uri;isoName=name;
-        prefs.edit().putString("iso_uri",uri.toString()).putString("iso_name",name).putBoolean("last_session_started",false).apply();
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    uri, flags & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch(SecurityException ignored) {}
+        if(!readable(uri)) {
+            info("File access failed","Android could not retain read access. Choose the file again.");
+            showPage("home");
+            return;
+        }
+
+        RuntimeBridge.Region region = RuntimeBridge.inspectIso(this, uri);
+        if(region == RuntimeBridge.Region.OTHER) {
+            info("Wrong region","The default.xex security metadata is not NTSC-U. F17 requires the USA-region image.");
+            showPage("home");
+            return;
+        }
+
+        isoUri=uri;
+        isoName=name;
+        prefs.edit().putString("iso_uri",uri.toString()).putString("iso_name",name)
+                .putBoolean("last_session_started",false).apply();
         showPage("home");
-        info("ISO imported",name+"\nUSA region verification is pending. The runtime must verify the image before game execution.");
+        info("ISO imported", region == RuntimeBridge.Region.USA
+                ? name + "\\nNTSC-U region verified from default.xex."
+                : name + "\\nRegion metadata could not be verified. Launch remains disabled.");
     }
     private void importMods(Intent data) {
         int count=0;StringBuilder failures=new StringBuilder();
@@ -399,18 +421,36 @@ public class MainActivity extends Activity {
         f.delete();
     }
     private void launchGame() {
-        if(isoUri==null||!readable(isoUri)){clearIso();showPage("home");return;}
-        if(!RuntimeBridge.isReady(this)){
-            info("Runtime not ready",RuntimeBridge.unavailableReason()+"\n\nF17 will not claim FIFA 17 is playable until USA-region verification and the engine are connected.");return;
+        if(isoUri==null||!readable(isoUri)) {
+            clearIso();
+            showPage("home");
+            return;
         }
-        if(RuntimeBridge.inspectIso(this,isoUri)!=RuntimeBridge.Region.USA){info("USA region required","The runtime did not verify this as the required USA-region image.");return;}
-        if(RuntimeBridge.launch(this,isoUri))prefs.edit().putBoolean("last_session_started",true).apply();
-        else info("Launch failed","Runtime returned a failure. No launch success was reported.");
+        if(RuntimeBridge.inspectIso(this,isoUri)!=RuntimeBridge.Region.USA) {
+            info("USA region required","F17 could not verify NTSC-U from default.xex security metadata.");
+            showPage("home");
+            return;
+        }
+        if(!RuntimeBridge.isReady(this)) {
+            info("Runtime unavailable",RuntimeBridge.unavailableReason(this));
+            return;
+        }
+        if(RuntimeBridge.launch(this,isoUri,prefs)) {
+            prefs.edit().putBoolean("last_session_started",true).apply();
+        } else {
+            info("Launch failed","The native runtime could not be started. Check Diagnostics.");
+        }
     }
-    private void maybeResume() {
-        if(prefs.getBoolean("last_session_started",false)&&prefs.getInt("startup",1)==1&&isoUri!=null&&
-                RuntimeBridge.isReady(this)&&RuntimeBridge.inspectIso(this,isoUri)==RuntimeBridge.Region.USA)launchGame();
+
+    private String launchBlockedReason() {
+        if(isoUri==null||!readable(isoUri)) return "Import the FIFA 17 USA ISO first";
+        RuntimeBridge.Region region=RuntimeBridge.inspectIso(this,isoUri);
+        if(region==RuntimeBridge.Region.OTHER) return "Wrong region · NTSC-U required";
+        if(region!=RuntimeBridge.Region.USA) return "USA region not verified";
+        if(!RuntimeBridge.isReady(this)) return "Runtime unavailable · check Vulkan";
+        return "Ready";
     }
+
     private String isoStatus() {
         if(isoUri==null)return "NO ISO IMPORTED";
         if(!readable(isoUri))return "ACCESS LOST · RE-IMPORT";
