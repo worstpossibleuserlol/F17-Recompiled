@@ -652,22 +652,37 @@ public class TouchControllerOverlay extends View {
     }
 
     private void handleEditModeTouch(final MotionEvent event, final int action, final int w, final int h) {
-        final float tx=event.getX(),ty=event.getY();
-        final boolean done=tx>=w-150f&&tx<=w-24f&&ty>=24f&&ty<=78f;
-        if(action==MotionEvent.ACTION_DOWN){
-            mSelectedControl=done?-2:findControl(tx,ty,w,h);mDragLastX=tx;mDragLastY=ty;
-        }else if(action==MotionEvent.ACTION_MOVE&&mSelectedControl>=0&&event.getPointerCount()==1){
-            float radius=controlRadius(mSelectedControl);
-            float nx=Math.max(radius,Math.min(w-radius,controlX(mSelectedControl,w)+tx-mDragLastX));
-            float ny=Math.max(radius,Math.min(h-radius,controlY(mSelectedControl,h)+ty-mDragLastY));
-            mControlOffsetX[mSelectedControl]=(nx-baseControlX(mSelectedControl,w))/w;
-            mControlOffsetY[mSelectedControl]=(ny-baseControlY(mSelectedControl,h))/h;
-            mDragLastX=tx;mDragLastY=ty;invalidate();
-        }else if(action==MotionEvent.ACTION_UP){
-            if(mSelectedControl==-2){mEditMode=false;saveLayoutSettings();}
-            else if(mSelectedControl>=0)saveLayoutSettings();
-            mSelectedControl=-1;invalidate();
+        final float tx = event.getX();
+        final float ty = event.getY();
+        final boolean doneHit = tx >= w - 150f && tx <= w - 24f && ty >= 24f && ty <= 78f;
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            mSelectedControl = doneHit ? -2 : findControl(tx, ty, w, h);
+            mDragLastX = tx;
+            mDragLastY = ty;
+        } else if (action == MotionEvent.ACTION_MOVE && mSelectedControl >= 0
+                && event.getPointerCount() == 1) {
+            final float radius = controlRadius(mSelectedControl);
+            final float targetX = Math.max(radius, Math.min(w - radius,
+                    controlX(mSelectedControl, w) + tx - mDragLastX));
+            final float targetY = Math.max(radius, Math.min(h - radius,
+                    controlY(mSelectedControl, h) + ty - mDragLastY));
+            mControlOffsetX[mSelectedControl] =
+                    (targetX - baseControlX(mSelectedControl, w)) / w;
+            mControlOffsetY[mSelectedControl] =
+                    (targetY - baseControlY(mSelectedControl, h)) / h;
+            mDragLastX = tx;
+            mDragLastY = ty;
+            invalidate();
+        } else if (action == MotionEvent.ACTION_UP) {
+            if (mSelectedControl == -2) {
+                mEditMode = false;
+                saveLayoutSettings();
+            } else if (mSelectedControl >= 0) {
+                saveLayoutSettings();
+            }
+            mSelectedControl = -1;
+            invalidate();
         }
     }
-
 }
