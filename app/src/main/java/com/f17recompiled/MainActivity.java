@@ -881,8 +881,8 @@ public class MainActivity extends Activity {
         String abi = Build.SUPPORTED_ABIS.length == 0 ? "Unknown" : Build.SUPPORTED_ABIS[0];
         return "F17 Recompiled "+VERSION+"\nDevice: "+Build.MANUFACTURER+" "+Build.MODEL
                 +"\nAndroid: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")"
-                +"\nABI: "+abi+"\\nVulkan: "+vulkan()+"\\nRuntime: "+RuntimeBridge.unavailableReason(this)
-                +"\nISO: "+isoStatus()+"\\nGamepads: "+connectedGamepads()
+                +"\nABI: "+abi+"\nVulkan: "+vulkan()+"\nRuntime: "+RuntimeBridge.unavailableReason(this)
+                +"\nISO: "+isoStatus()+"\nGamepads: "+connectedGamepads()
                 +"\nGameplay validation: not verified on a physical device.";
     }
     private void copyDiagnostics() {
