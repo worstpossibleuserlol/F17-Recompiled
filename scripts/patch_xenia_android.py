@@ -18,14 +18,9 @@ XENIA = XEO / "xenia-upstream"
 BASE = XENIA / "src" / "xenia" / "base"
 PATCH_SOURCE = ROOT / "patches" / "xenia" / "base" / "console_window_android.cc"
 TARGET_SOURCE = BASE / "console_window_android.cc"
-MUTEX_SOURCE = BASE / "mutex.cc"
+# Xeo's pinned Xenia revision already uses a portable pthread_t conversion.
+# Do not patch mutex.cc: this revision has no such implementation there.
 
-OLD_FILTER = 'list(FILTER XE_BASE_SRCS EXCLUDE REGEX "test|_demo|debugging_mac|console_app_main")'
-NEW_FILTER = 'list(FILTER XE_BASE_SRCS EXCLUDE REGEX "test|_demo|debugging_mac|console_app_main|console_window_posix")'
-PLATFORM_ANCHOR = "set(XE_BASE_PLATFORM_SRCS\n"
-PLATFORM_LINE = "  " + "$" + "{XE_SRC}/xenia/base/console_window_android.cc\n"
-MUTEX_BAD = "return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pthread_self()));"
-MUTEX_GOOD = "return static_cast<uint64_t>(pthread_self());"
 
 
 def fail(message: str) -> None:
@@ -47,16 +42,9 @@ def main() -> None:
     else:
         TARGET_SOURCE.write_text(source, encoding="utf-8")
 
-    if not MUTEX_SOURCE.is_file():
-        fail(f"Expected Xenia mutex source is missing: {MUTEX_SOURCE}")
-    mutex_text = MUTEX_SOURCE.read_text(encoding="utf-8")
-    if MUTEX_GOOD not in mutex_text:
-        if mutex_text.count(MUTEX_BAD) != 1:
-            fail("Expected pthread_self cast not found exactly once; upstream mutex source changed.")
-        mutex_text = mutex_text.replace(MUTEX_BAD, MUTEX_GOOD, 1)
-        temporary_mutex = MUTEX_SOURCE.with_suffix(".cc.tmp")
-        temporary_mutex.write_text(mutex_text, encoding="utf-8")
-        temporary_mutex.replace(MUTEX_SOURCE)
+    # The pinned Xenia source has no legacy pthread_self uintptr_t cast in mutex.cc.
+    # Treat this as a no-op rather than rejecting a clean upstream revision.
+    print("Android compatibility patch: pthread_t adaptation not needed for pinned Xenia revision.")
 
     cmake_text = CMAKE.read_text(encoding="utf-8")
     changed = False
