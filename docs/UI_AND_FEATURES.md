@@ -10,13 +10,13 @@
 ## Session and startup behaviour
 - The imported ISO URI and Android persistable read grant are kept independently from the last-session resume marker.
 - An in-game F17 MENU control and Android Back menu provide Resume, Return to F17 Menu, controller customization, touch visibility, layout reset and Exit App.
-- Returning to the F17 start menu clears only the resume marker; it preserves the selected ISO, Android URI grant, settings, controller layout and imported files.
+- Returning to the F17 start menu clears only the resume marker; it preserves the selected ISO, Android URI grant, settings, controller layout and imported files. Exit App / force-closing F17 leaves the resume marker set so the next cold launch starts the game again.
 - Home changes IMPORT GAME IMAGE to CHANGE GAME IMAGE when an ISO is already saved, and the Session page exposes Open start menu / Resume last game behaviour.
 
 ## Driver manager
 - System Vulkan remains the active Android-managed driver and the safe default.
 - Turnip is identified as an Adreno-only option; it is not offered as compatible on Mali hardware.
-- User packages can be imported as ZIP/APK archives containing native libraries or as ARM64 ELF `.so` files, stored privately, assigned a short display alias such as `MaliSX2`, selected as preferred-profile metadata and deleted without affecting the source file.
+- User packages can be imported as ZIP/APK archives containing ARM64 ELF shared libraries or as ARM64 ELF `.so` files, stored privately, assigned a short display alias such as `MaliSX2`, selected as preferred-profile metadata and deleted without affecting the source file.
 - This alpha does not load or replace Android's active Vulkan driver. Profile selection is saved metadata until a safe runtime loader is implemented.
 
 ## Added runtime-aware feature

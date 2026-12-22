@@ -158,9 +158,10 @@ public final class EmulatorActivity extends WindowedAppActivity {
                     break;
                 case 5:
                     new AlertDialog.Builder(this).setTitle("EXIT F17 RECOMPILED?")
-                            .setMessage("Close the game and the app? Your imported ISO and saved file permission will be kept.")
+                            .setMessage("Close F17 Recompiled? Your imported ISO, saved file permission and last game session will be kept. Reopening F17 will resume the game.")
                             .setNegativeButton("CANCEL",null).setPositiveButton("EXIT",(d,w)->{
-                                clearResumeMarker();finishAffinity();
+                                // Keep the resume marker: a cold app launch should reopen this game.
+                                finishAffinity();
                             }).show();
                     break;
             }

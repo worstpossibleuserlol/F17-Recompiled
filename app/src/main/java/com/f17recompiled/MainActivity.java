@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private static final String REPO = "https://github.com/worstpossibleuserlol/F17-Recompiled";
     private static final int BG = 0xFF12191E, PANEL = 0xFF202A30, WHITE = 0xFFF8F6EE, MUTED = 0xFFAAB4BA;
     private static final int FIFA_YELLOW = 0xFFFFD42A;
-    private static final String VERSION = "1.0.0-alpha";
+    private static final String VERSION = "1.0.1-alpha";
     private SharedPreferences prefs;
     private FrameLayout host;
     private String page = "home", isoName;
@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         showPage("home");
         // After a successful first launch, reopening F17 boots the saved game
         // directly once the persisted ISO is verified again.
-        autoLaunchPending = prefs.getInt("startup", 0) == 1
+        autoLaunchPending = prefs.getInt("startup", 1) == 1
                 && prefs.getBoolean("last_session_started", false)
                 && isoUri != null && isoAccessValid;
         if (autoLaunchPending && isoRegion == RuntimeBridge.Region.USA) {
@@ -504,7 +504,7 @@ public class MainActivity extends Activity {
 
     private View session() {
         LinearLayout l=page("STARTUP & SESSION","Control what happens when F17 is opened again.");
-        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open start menu","Resume last game"},0);
+        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open start menu","Resume last game"},1);
         row(l,"LAST SESSION",prefs.getBoolean("last_session_started",false)?"Resume marker saved":"No game session waiting to resume",
                 ()->info("Session status",prefs.getBoolean("last_session_started",false)
                         ?"F17 will reopen the saved FIFA 17 session when Resume last game is selected. Use the in-game F17 MENU button to return here."
@@ -633,7 +633,7 @@ public class MainActivity extends Activity {
         toggle(l,"MENU ANIMATIONS","motion",true);
         toggle(l,"LARGER INTERFACE TEXT","large_text",false);
         toggle(l,"HAPTIC FEEDBACK","haptics",true);
-        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open menu","Resume last game"},0);
+        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open menu","Resume last game"},1);
         row(l,"RESTORE DEFAULTS","Reset settings; keep ISO and imported mods",this::restoreDefaults);
         return scroll(l);
     }
@@ -730,13 +730,32 @@ public class MainActivity extends Activity {
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,PICK_DRIVER_PACKAGE);
     }
     private void importDriverPackage(Uri uri) {
-        try {
-            String fileName=DriverStore.importPackage(this,uri,displayName(uri));
-            info("Driver package imported",DriverStore.getDisplayName(this,fileName)+" was copied into F17 private storage. You can rename its display label or mark it as a preferred profile. The active Vulkan driver remains System until runtime driver loading is implemented.");
-        } catch(Exception error) {
-            info("Driver import failed",error.getMessage()==null?"The selected package could not be validated.":error.getMessage());
-        }
-        showPage("drivers");
+        final String sourceName=displayName(uri);
+        Toast.makeText(this,"Importing driver package…",Toast.LENGTH_SHORT).show();
+        modExecutor.execute(() -> {
+            String importedName=null;
+            String failure=null;
+            try {
+                importedName=DriverStore.importPackage(getApplicationContext(),uri,sourceName);
+            } catch(Exception error) {
+                failure=error.getMessage()==null?"The selected package could not be validated.":error.getMessage();
+            }
+            final String completed=importedName;
+            final String errorText=failure;
+            runOnUiThread(() -> {
+                if(isFinishing()||isDestroyed())return;
+                if(completed!=null) {
+                    info("Driver package imported",DriverStore.getDisplayName(this,completed)
+                            +" was copied into F17 private storage. You can rename its display label "
+                            +"or mark it as a preferred profile. The active Vulkan driver remains "
+                            +"System until runtime driver loading is implemented.");
+                } else {
+                    info("Driver import failed",errorText==null
+                            ?"The selected package could not be validated.":errorText);
+                }
+                showPage("drivers");
+            });
+        });
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);

@@ -7,7 +7,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.RandomAccessFile;
+import java.io.FileInputStream;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Locale;
@@ -70,25 +70,55 @@ public final class DriverStore {
 
     private static void validatePackage(File file,String ext)throws IOException {
         if("so".equals(ext)) {
-            try(RandomAccessFile input=new RandomAccessFile(file,"r")) {
-                byte[] header=new byte[20];
-                if(input.read(header)!=header.length||header[0]!=0x7f||header[1]!='E'||header[2]!='L'
-                        ||header[3]!='F'||header[4]!=2||header[5]!=1||(header[18]&0xff)!=183||header[19]!=0)
-                    throw new IOException("The .so file is not a valid 64-bit little-endian ARM64 ELF library.");
+            try(InputStream input=new FileInputStream(file)) {
+                if(!isArm64Elf(input))
+                    throw new IOException("The .so file is not a valid 64-bit little-endian ARM64 ELF shared library.");
             }
             return;
         }
-        boolean hasNativeLibrary=false;
+        boolean hasArm64Library=false;
         try(ZipFile zip=new ZipFile(file)) {
             java.util.Enumeration<? extends ZipEntry> entries=zip.entries();
+            int entryCount=0;
             while(entries.hasMoreElements()) {
                 ZipEntry entry=entries.nextElement();
-                if(!entry.isDirectory()&&entry.getName().toLowerCase(Locale.ROOT).endsWith(".so")){hasNativeLibrary=true;break;}
+                if(++entryCount>4096)throw new IOException("The driver archive contains too many entries.");
+                String path=entry.getName().replace((char)92,'/');
+                if(path.startsWith("/")||path.matches("^[A-Za-z]:.*"))
+                    throw new IOException("The driver archive contains an unsafe absolute path.");
+                for(String part:path.split("/")) {
+                    if("..".equals(part))throw new IOException("The driver archive contains an unsafe parent path.");
+                }
+                if(!entry.isDirectory()&&path.toLowerCase(Locale.ROOT).endsWith(".so")) {
+                    try(InputStream library=zip.getInputStream(entry)) {
+                        if(isArm64Elf(library))hasArm64Library=true;
+                    }
+                }
             }
         } catch(IOException invalidArchive) {
-            throw new IOException("The selected ZIP/APK is not a valid archive.",invalidArchive);
+            throw new IOException("The selected ZIP/APK is invalid or contains an unreadable entry.",invalidArchive);
         }
-        if(!hasNativeLibrary)throw new IOException("The archive does not contain a native .so library.");
+        if(!hasArm64Library)
+            throw new IOException("The archive does not contain a valid ARM64 ELF .so library.");
+    }
+
+    static boolean isArm64Elf(InputStream input)throws IOException {
+        byte[] header=new byte[20];
+        int offset=0;
+        while(offset<header.length) {
+            int count=input.read(header,offset,header.length-offset);
+            if(count<0)break;
+            offset+=count;
+        }
+        return offset==header.length&&isArm64Elf(header);
+    }
+
+    static boolean isArm64Elf(byte[] header) {
+        return header!=null&&header.length>=20
+                &&(header[0]&0xff)==0x7f&&header[1]=='E'&&header[2]=='L'&&header[3]=='F'
+                &&header[4]==2&&header[5]==1
+                &&(header[16]&0xff)==3&&header[17]==0
+                &&(header[18]&0xff)==183&&header[19]==0;
     }
 
     public static boolean isAllowedExtension(String extension) {

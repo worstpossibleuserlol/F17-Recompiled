@@ -26,6 +26,20 @@ public class DriverStoreTest {
         try{DriverStore.normalizeDisplayName("  ");fail("blank alias should fail");}catch(IllegalArgumentException expected){}
         try{DriverStore.normalizeDisplayName(repeat("x",49));fail("long alias should fail");}catch(IllegalArgumentException expected){}
     }
+    @Test public void validArm64ElfSharedObjectHeaderIsAccepted() {
+        byte[] header=new byte[20];
+        header[0]=0x7f;header[1]='E';header[2]='L';header[3]='F';
+        header[4]=2;header[5]=1;header[16]=3;header[18]=(byte)183;
+        assertTrue(DriverStore.isArm64Elf(header));
+    }
+    @Test public void nonArm64OrNonSharedElfHeaderIsRejected() {
+        byte[] header=new byte[20];
+        header[0]=0x7f;header[1]='E';header[2]='L';header[3]='F';
+        header[4]=2;header[5]=1;header[16]=3;header[18]=62;
+        assertFalse(DriverStore.isArm64Elf(header));
+        header[18]=(byte)183;header[16]=2;
+        assertFalse(DriverStore.isArm64Elf(header));
+    }
     @Test public void formatSizeUsesBinaryUnits() {
         assertEquals("0 B",DriverStore.formatSize(0));assertEquals("1.0 KB",DriverStore.formatSize(1024));
         assertEquals("1.0 MB",DriverStore.formatSize(1024L*1024L));

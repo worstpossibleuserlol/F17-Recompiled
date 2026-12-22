@@ -1,6 +1,6 @@
 # F17 Recompiled roadmap
 
-Release target: **1.0.0-alpha**.
+Release target: **1.0.1-alpha**.
 
 ## Implemented and build-checked
 - Pinned Xeo/Xenia ARM64 runtime integration and native APK packaging.
