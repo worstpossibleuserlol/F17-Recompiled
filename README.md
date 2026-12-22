@@ -1,6 +1,6 @@
 # F17 Recompiled
 
-**F17 Recompiled 1.0.0-alpha** is an Android ARM64 application integrating the Xeo Android port of Xenia Canary as its Xbox 360 execution backend. It is a runtime-based Xbox 360 emulation project, not an EA source-code recompile or a remake.
+**F17 Recompiled 1.0.2-alpha** is an Android ARM64 application integrating the Xeo Android port of Xenia Canary as its Xbox 360 execution backend. It is a runtime-based Xbox 360 emulation project, not an EA source-code recompile or a remake.
 
 ## Interface and navigation
 - Matte-black and graphite surfaces, white typography and a restrained F17-yellow accent.
@@ -20,7 +20,7 @@ See [docs/UI_AND_FEATURES.md](docs/UI_AND_FEATURES.md) for the runtime capabilit
 
 ## Game import and launch
 - Android document picker with persistent read permission; the original ISO is opened read-only and is not copied.
-- Launch gate checks the Xbox 360 XDVDFS/XEX metadata for FIFA 17 title ID `0x454109F4` and NTSC-U region `0x000000FF`.
+- Launch gate checks the Xbox 360 XDVDFS/XEX metadata for FIFA 17 title ID `0x454109F4` without restricting the XEX region mask (NTSC-U, PAL/Europe, NTSC-J and region-free images).
 - Launch also checks for ARM64, Vulkan 1.0 and the packaged native runtime.
 - The metadata check does not prove that a dump is complete or authentic.
 
