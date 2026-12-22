@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "runtime" / "xeo" / "xenia-upstream" / "src"
 INCLUDE = re.compile(
-    r'#include\\s+"xenia/(gpu|ui)/shaders/bytecode/vulkan_spirv/([^"]+\\.h)"'
+    r'#include\s+"xenia/(gpu|ui)/shaders/bytecode/vulkan_spirv/([^"]+\.h)"'
 )
 
 
