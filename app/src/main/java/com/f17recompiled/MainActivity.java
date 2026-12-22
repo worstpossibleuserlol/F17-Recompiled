@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         autoLaunchPending = prefs.getInt("startup", 1) == 1
                 && prefs.getBoolean("last_session_started", false)
                 && isoUri != null && isoAccessValid;
-        if (autoLaunchPending && isoRegion == RuntimeBridge.Region.USA) {
+        if (autoLaunchPending && isoRegion == RuntimeBridge.Region.FIFA17) {
             autoLaunchPending = false;
             launchGame();
         } else if (autoLaunchPending && !isoCheckRunning) {
@@ -198,12 +198,12 @@ public class MainActivity extends Activity {
         status.setPadding(dp(5), dp(4), dp(5), dp(9)); status.setLetterSpacing(.045f);
         content.addView(status);
         section(content, "QUICK ACCESS");
-        boolean ready = isoUri != null && isoAccessValid && isoRegion == RuntimeBridge.Region.USA
+        boolean ready = isoUri != null && isoAccessValid && isoRegion == RuntimeBridge.Region.FIFA17
                 && RuntimeBridge.isReady(this);
         action(content, "LAUNCH FIFA 17", ready ? "Start the verified Xbox 360 game session" : launchBlockedReason(),
                 ready, this::launchGame);
         action(content, isoUri == null ? "IMPORT GAME IMAGE" : "CHANGE GAME IMAGE",
-                isoUri == null ? "Select your FIFA 17 Xbox 360 USA .iso" : "Saved game: " + isoName + " · replace only when needed", true, this::pickIso);
+                isoUri == null ? "Select a FIFA 17 Xbox 360 ISO from any region" : "Saved game: " + isoName + " · replace only when needed", true, this::pickIso);
         action(content, "GAME LIBRARY", "View imported game and verification status", true, () -> showPage("library"));
         action(content, "DRIVER MANAGER", DriverStore.summary(this), true, () -> showPage("drivers"));
         action(content, "STARTUP & SESSION", "Resume behaviour and safe return-to-menu options", true, () -> showPage("session"));
@@ -582,9 +582,13 @@ public class MainActivity extends Activity {
     }
     private View storage() {
         LinearLayout l=page("STORAGE","The ISO stays where it is. F17 keeps its document access grant.");
-        row(l,"CURRENT ISO",isoUri==null?"None imported":isoName+" · "+(readable(isoUri)?"accessible":"access lost"),
-                ()->info("ISO",isoStatus()+"\nRegion verification requires the runtime."));
-        row(l,"CHANGE ISO","Choose another FIFA 17 Xbox 360 FIFA 17 image",this::pickIso);
+        row(l,"CURRENT ISO",isoUri==null?"None imported":isoName+" · "+isoFileSize()+" · "+(readable(isoUri)?"accessible":"access lost"),
+                ()->info("ISO",isoStatus()+"\nSize: "+isoFileSize()+"\nLast verification: "+isoVerificationTime()));
+        row(l,"CHANGE ISO","Choose another FIFA 17 Xbox 360 image",this::pickIso);
+        row(l,"RE-VERIFY CURRENT IMAGE",isoUri==null?"Import an image first":"Repeat the FIFA 17 title-ID check",()->{
+            if(isoUri==null) info("No image imported","Choose a FIFA 17 image first.");
+            else verifyIsoAsync(isoUri,true);
+        });
         row(l,"FORGET ISO","Remove saved reference, never the original file",this::forgetIso);
         row(l,"CLEAR TEMPORARY CACHE","Leaves imported ISO and mods untouched",this::clearCache);
         return scroll(l);
@@ -618,7 +622,7 @@ public class MainActivity extends Activity {
         row(l,"PRIMARY ABI",Build.SUPPORTED_ABIS.length==0?"Unknown":Build.SUPPORTED_ABIS[0],()->{});
         row(l,"VULKAN",vulkan(),()->info("Vulkan",vulkan()));
         row(l,"RUNTIME",RuntimeBridge.isReady(this)?"Requirements met · not boot-tested":"Unavailable",()->info("Runtime",RuntimeBridge.unavailableReason(this)));
-        row(l,"ISO",isoStatus(),()->{});
+        row(l,"ISO",isoStatus()+" · "+isoFileSize(),()->info("ISO details",isoStatus()+"\nFile: "+(isoName==null?"None":isoName)+"\nSize: "+isoFileSize()+"\nLast verification: "+isoVerificationTime()));
         row(l,"CONNECTED GAMEPADS",connectedGamepads(),()->info("Connected gamepads",connectedGamepads()));
         row(l,"COPY DIAGNOSTIC REPORT","Copy device and runtime information",this::copyDiagnostics);
         return scroll(l);
@@ -767,8 +771,8 @@ public class MainActivity extends Activity {
     }
     private void importIso(Uri uri,int flags) {
         String name=displayName(uri);
-        if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".iso")) {
-            info("Wrong file type","Select the FIFA 17 Xbox 360 any-region .iso. The menu remains open.");
+        if(!IsoRegionVerifier.isSupportedImageName(name)) {
+            info("Wrong file type","Select a FIFA 17 Xbox 360 .iso or .xiso image. The menu remains open.");
             showPage("home");
             return;
         }
@@ -818,7 +822,7 @@ public class MainActivity extends Activity {
         isoAccessValid=true;
         isoRegion=RuntimeBridge.Region.UNKNOWN;
         prefs.edit().putString("iso_uri",uri.toString()).putString("iso_name",name)
-                .putBoolean("last_session_started",false).apply();
+                .putBoolean("last_session_started",false).putLong("iso_verified_at_ms",0L).apply();
         showPage("home");
         verifyIsoAsync(uri, true);
     }
@@ -925,10 +929,12 @@ public class MainActivity extends Activity {
                 if(uri.equals(isoCheckUri))isoCheckRunning=false;
                 if(isFinishing() || isDestroyed() || !uri.equals(isoUri))return;
                 isoRegion=result;
+                prefs.edit().putLong("iso_verified_at_ms",
+                        result==RuntimeBridge.Region.FIFA17?System.currentTimeMillis():0L).apply();
                 if("home".equals(page))showPage("home");
                 if (autoLaunchPending) {
                     autoLaunchPending = false;
-                    if (result == RuntimeBridge.Region.USA) {
+                    if (result == RuntimeBridge.Region.FIFA17) {
                         launchGame();
                     } else {
                         prefs.edit().putBoolean("last_session_started", false).apply();
@@ -938,7 +944,7 @@ public class MainActivity extends Activity {
                     }
                 }
                 if(showResult) {
-                    if(result==RuntimeBridge.Region.USA)
+                    if(result==RuntimeBridge.Region.FIFA17)
                         info("ISO verified",isoName+"\nFIFA 17 XEX metadata verified (all regions accepted).");
                     else if(result==RuntimeBridge.Region.OTHER)
                         info("Wrong game or region","F17 requires the FIFA 17 Xbox 360 title ID and region.");
@@ -1013,7 +1019,7 @@ public class MainActivity extends Activity {
     private void launchGame() {
         if(isoUri==null) {
             showPage("home");
-            info("No ISO imported","Choose the FIFA 17 Xbox 360 FIFA 17 image first.");
+            info("No ISO imported","Choose the FIFA 17 Xbox 360 image first.");
             return;
         }
         if(!isoAccessValid || !readable(isoUri)) {
@@ -1022,7 +1028,7 @@ public class MainActivity extends Activity {
             info("ISO access lost","F17 kept the saved file reference, but Android could not open it. Re-import the document to restore access.");
             return;
         }
-        if(isoRegion!=RuntimeBridge.Region.USA) {
+        if(isoRegion!=RuntimeBridge.Region.FIFA17) {
             if(!isoCheckRunning)verifyIsoAsync(isoUri,true);
             info("ISO verification pending","F17 must verify the FIFA 17 image before launching.");
             showPage("home");
@@ -1046,7 +1052,7 @@ public class MainActivity extends Activity {
         if(!isoAccessValid) return "ISO access lost · re-import the document";
         RuntimeBridge.Region region=isoRegion;
         if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 required";
-        if(region!=RuntimeBridge.Region.USA) return "region not verified";
+        if(region!=RuntimeBridge.Region.FIFA17) return "region not verified";
         if(!RuntimeBridge.isReady(this)) return RuntimeBridge.unavailableReason(this);
         return "Ready";
     }
@@ -1055,10 +1061,35 @@ public class MainActivity extends Activity {
         if(isoUri==null)return "NO ISO IMPORTED";
         if(!isoAccessValid)return "ACCESS LOST · RE-IMPORT";
         RuntimeBridge.Region r=isoRegion;
-        if(r==RuntimeBridge.Region.USA)return "USA REGION VERIFIED";
+        if(r==RuntimeBridge.Region.FIFA17)return "FIFA 17 VERIFIED · ALL REGIONS";
         if(r==RuntimeBridge.Region.OTHER)return "WRONG GAME/REGION · FIFA 17 REQUIRED";
-        return "IMPORTED · USA REGION CHECK PENDING";
+        return "IMPORTED · FIFA 17 CHECK PENDING";
     }
+
+    private String isoFileSize() {
+        if(isoUri==null)return "Unknown size";
+        try(Cursor cursor=getContentResolver().query(
+                isoUri,new String[]{OpenableColumns.SIZE},null,null,null)) {
+            if(cursor!=null && cursor.moveToFirst()) {
+                int column=cursor.getColumnIndex(OpenableColumns.SIZE);
+                if(column>=0 && !cursor.isNull(column)) {
+                    long bytes=cursor.getLong(column);
+                    if(bytes>=0)return String.format(Locale.US,"%.2f GB",bytes/1073741824.0);
+                }
+            }
+        } catch(Exception ignored) {
+            // Some document providers do not expose a size column.
+        }
+        return "Size unavailable";
+    }
+
+    private String isoVerificationTime() {
+        long verified=prefs.getLong("iso_verified_at_ms",0L);
+        if(verified<=0L)return "Not verified";
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US)
+                .format(new java.util.Date(verified));
+    }
+
     private String vulkan() {
         for(android.content.pm.FeatureInfo f:getPackageManager().getSystemAvailableFeatures())
             if("android.hardware.vulkan.version".equals(f.name))return String.format(Locale.US,"Vulkan · 0x%08X",f.version);
