@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private static final String REPO = "https://github.com/worstpossibleuserlol/F17-Recompiled";
     private static final int BG = 0xFF12191E, PANEL = 0xFF202A30, WHITE = 0xFFF8F6EE, MUTED = 0xFFAAB4BA;
     private static final int FIFA_YELLOW = 0xFFFFD42A;
-    private static final String VERSION = "1.0.1-alpha";
+    private static final String VERSION = "1.0.2-alpha";
     private SharedPreferences prefs;
     private FrameLayout host;
     private String page = "home", isoName;
@@ -306,8 +306,8 @@ public class MainActivity extends Activity {
         row(l,"FIFA 17 · XBOX 360",isoUri==null?"No game imported":isoName,()->info("Game file",isoStatus()));
         row(l,"FILE STATUS",isoStatus(),()->showPage("launch"));
         row(l,"IMPORT / REPLACE ISO","Select an Xbox 360 .iso from Android storage",this::pickIso);
-        row(l,"RECHECK GAME METADATA","Re-scan title ID and NTSC-U region",()->{
-            if(isoUri==null) info("No game imported","Import the FIFA 17 USA ISO first.");
+        row(l,"RECHECK GAME METADATA","Re-scan title ID and region",()->{
+            if(isoUri==null) info("No game imported","Import the FIFA 17 ISO first.");
             else verifyIsoAsync(isoUri,true);
         });
         row(l,"STORAGE DETAILS","Manage permissions and forget the selected ISO",()->showPage("storage"));
@@ -322,7 +322,7 @@ public class MainActivity extends Activity {
         row(l,"ARM64 + VULKAN RUNTIME",RuntimeBridge.isReady(this)?"Libraries and Vulkan requirements detected":"Unavailable · see Diagnostics",()->showPage("diagnostics"));
         row(l,"GAME BOOT TEST","Not yet verified on a physical Android device",()->info("Gameplay validation","A successful APK build does not prove that FIFA 17 boots or runs correctly. Device testing is still required."));
         row(l,"LAUNCH FIFA 17",launchBlockedReason(),()->launchGame());
-        note(l,"The metadata check verifies the declared FIFA 17 title ID and NTSC-U region. It does not prove that an ISO dump is complete or authentic.");
+        note(l,"The metadata check verifies the declared FIFA 17 title ID and region. It does not prove that an ISO dump is complete or authentic.");
         return scroll(l);
     }
 
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
     private View help() {
         LinearLayout l=page("HELP & TROUBLESHOOTING","Quick setup notes for the alpha release.");
         row(l,"1 · IMPORT THE GAME","Choose your legally obtained FIFA 17 Xbox 360 USA .iso",this::pickIso);
-        row(l,"2 · WAIT FOR VERIFICATION","The title ID and NTSC-U region must pass before Launch is enabled",()->showPage("library"));
+        row(l,"2 · WAIT FOR VERIFICATION","The title ID and region must pass before Launch is enabled",()->showPage("library"));
         row(l,"3 · START THE RUNTIME","A compatible ARM64 device and Vulkan driver are required",()->showPage("launch"));
         row(l,"4 · CONTROLLER CUSTOMIZATION","Open the in-game Guide menu, choose Customize, drag controls, then Done",()->showPage("controls"));
         row(l,"BUILD / DEVICE REPORT","Copy diagnostic details for troubleshooting",this::copyDiagnostics);
@@ -584,7 +584,7 @@ public class MainActivity extends Activity {
         LinearLayout l=page("STORAGE","The ISO stays where it is. F17 keeps its document access grant.");
         row(l,"CURRENT ISO",isoUri==null?"None imported":isoName+" · "+(readable(isoUri)?"accessible":"access lost"),
                 ()->info("ISO",isoStatus()+"\nRegion verification requires the runtime."));
-        row(l,"CHANGE ISO","Choose another FIFA 17 Xbox 360 USA image",this::pickIso);
+        row(l,"CHANGE ISO","Choose another FIFA 17 Xbox 360 FIFA 17 image",this::pickIso);
         row(l,"FORGET ISO","Remove saved reference, never the original file",this::forgetIso);
         row(l,"CLEAR TEMPORARY CACHE","Leaves imported ISO and mods untouched",this::clearCache);
         return scroll(l);
@@ -768,7 +768,7 @@ public class MainActivity extends Activity {
     private void importIso(Uri uri,int flags) {
         String name=displayName(uri);
         if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".iso")) {
-            info("Wrong file type","Select the FIFA 17 Xbox 360 USA-region .iso. The menu remains open.");
+            info("Wrong file type","Select the FIFA 17 Xbox 360 any-region .iso. The menu remains open.");
             showPage("home");
             return;
         }
@@ -933,15 +933,15 @@ public class MainActivity extends Activity {
                     } else {
                         prefs.edit().putBoolean("last_session_started", false).apply();
                         info("Automatic launch stopped",
-                                "The saved image is no longer verified as FIFA 17 USA. "
+                                "The saved image is no longer verified as FIFA 17. "
                                         + "Check the ISO from the main menu.");
                     }
                 }
                 if(showResult) {
                     if(result==RuntimeBridge.Region.USA)
-                        info("ISO verified",isoName+"\nFIFA 17 NTSC-U metadata verified.");
+                        info("ISO verified",isoName+"\nFIFA 17 XEX metadata verified (all regions accepted).");
                     else if(result==RuntimeBridge.Region.OTHER)
-                        info("Wrong game or region","F17 requires the FIFA 17 Xbox 360 title ID and NTSC-U region.");
+                        info("Wrong game or region","F17 requires the FIFA 17 Xbox 360 title ID and region.");
                     else
                         info("ISO not verified","The image could not be fully checked. Launch remains disabled.");
                 }
@@ -1013,7 +1013,7 @@ public class MainActivity extends Activity {
     private void launchGame() {
         if(isoUri==null) {
             showPage("home");
-            info("No ISO imported","Choose the FIFA 17 Xbox 360 USA image first.");
+            info("No ISO imported","Choose the FIFA 17 Xbox 360 FIFA 17 image first.");
             return;
         }
         if(!isoAccessValid || !readable(isoUri)) {
@@ -1024,7 +1024,7 @@ public class MainActivity extends Activity {
         }
         if(isoRegion!=RuntimeBridge.Region.USA) {
             if(!isoCheckRunning)verifyIsoAsync(isoUri,true);
-            info("ISO verification pending","F17 must verify the FIFA 17 USA image before launching.");
+            info("ISO verification pending","F17 must verify the FIFA 17 image before launching.");
             showPage("home");
             return;
         }
@@ -1042,11 +1042,11 @@ public class MainActivity extends Activity {
     }
 
     private String launchBlockedReason() {
-        if(isoUri==null) return "Import the FIFA 17 USA ISO first";
+        if(isoUri==null) return "Import the FIFA 17 ISO first";
         if(!isoAccessValid) return "ISO access lost · re-import the document";
         RuntimeBridge.Region region=isoRegion;
-        if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 USA required";
-        if(region!=RuntimeBridge.Region.USA) return "USA region not verified";
+        if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 required";
+        if(region!=RuntimeBridge.Region.USA) return "region not verified";
         if(!RuntimeBridge.isReady(this)) return RuntimeBridge.unavailableReason(this);
         return "Ready";
     }
@@ -1056,7 +1056,7 @@ public class MainActivity extends Activity {
         if(!isoAccessValid)return "ACCESS LOST · RE-IMPORT";
         RuntimeBridge.Region r=isoRegion;
         if(r==RuntimeBridge.Region.USA)return "USA REGION VERIFIED";
-        if(r==RuntimeBridge.Region.OTHER)return "WRONG GAME/REGION · FIFA 17 USA REQUIRED";
+        if(r==RuntimeBridge.Region.OTHER)return "WRONG GAME/REGION · FIFA 17 REQUIRED";
         return "IMPORTED · USA REGION CHECK PENDING";
     }
     private String vulkan() {
