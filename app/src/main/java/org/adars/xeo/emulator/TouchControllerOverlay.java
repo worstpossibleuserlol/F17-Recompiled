@@ -64,10 +64,15 @@ public class TouchControllerOverlay extends View {
 
     // Customization/Edit mode
     private boolean mEditMode = false;
-    private int mSelectedGroup = -1; // 0=left, 1=right, 2=middle
+    private int mSelectedControl = -1;
     private float mDragLastX, mDragLastY;
     private boolean mEditGestureMoved;
     private long mLastGuideTapTime;
+
+    // Per-control offsets are normalized and persisted independently.
+    private static final int C_LSTICK=0, C_DPAD=1, C_RSTICK=2, C_A=3, C_B=4, C_X=5, C_Y=6, C_GUIDE=7, C_BACK=8, C_START=9, C_LB=10, C_RB=11, C_LT=12, C_RT=13, CONTROL_COUNT=14;
+    private final float[] mControlOffsetX = new float[CONTROL_COUNT];
+    private final float[] mControlOffsetY = new float[CONTROL_COUNT];
 
     // Gamepad state
     private int mButtonsState = 0;
@@ -115,7 +120,7 @@ public class TouchControllerOverlay extends View {
         mButtonsState = 0;
         mLeftTrigger = 0;
         mRightTrigger = 0;
-        mSelectedGroup = -1;
+        mSelectedControl = -1;
         mEditGestureMoved = false;
         mLastGuideTapTime = 0;
         if (mInputListener != null) {
@@ -148,22 +153,24 @@ public class TouchControllerOverlay extends View {
         mMiddleGroupScale = clampFinite(prefs.getFloat("middleScale", 1.0f), 0.5f, 2.0f, 1.0f);
 
         mOpacity = clampFinite(prefs.getFloat("opacity", 0.50f), 0.0f, 1.0f, 0.50f);
+        for (int i = 0; i < CONTROL_COUNT; i++) {
+            mControlOffsetX[i] = clampFinite(prefs.getFloat("controlX" + i, 0f), -1f, 1f, 0f);
+            mControlOffsetY[i] = clampFinite(prefs.getFloat("controlY" + i, 0f), -1f, 1f, 0f);
+        }
     }
 
     private void saveLayoutSettings() {
         final SharedPreferences prefs = getContext().getSharedPreferences("TouchController", Context.MODE_PRIVATE);
-        prefs.edit()
-                .putFloat("leftX", mLeftGroupX)
-                .putFloat("leftY", mLeftGroupY)
-                .putFloat("leftScale", mLeftGroupScale)
-                .putFloat("rightX", mRightGroupX)
-                .putFloat("rightY", mRightGroupY)
-                .putFloat("rightScale", mRightGroupScale)
-                .putFloat("middleX", mMiddleGroupX)
-                .putFloat("middleY", mMiddleGroupY)
-                .putFloat("middleScale", mMiddleGroupScale)
-                .putFloat("opacity", mOpacity)
-                .apply();
+        final SharedPreferences.Editor editor = prefs.edit()
+                .putFloat("leftX", mLeftGroupX).putFloat("leftY", mLeftGroupY).putFloat("leftScale", mLeftGroupScale)
+                .putFloat("rightX", mRightGroupX).putFloat("rightY", mRightGroupY).putFloat("rightScale", mRightGroupScale)
+                .putFloat("middleX", mMiddleGroupX).putFloat("middleY", mMiddleGroupY).putFloat("middleScale", mMiddleGroupScale)
+                .putFloat("opacity", mOpacity);
+        for (int i = 0; i < CONTROL_COUNT; i++) {
+            editor.putFloat("controlX" + i, mControlOffsetX[i]);
+            editor.putFloat("controlY" + i, mControlOffsetY[i]);
+        }
+        editor.apply();
     }
 
     public void setOnControllerInputListener(final OnControllerInputListener listener) {
@@ -677,19 +684,19 @@ public class TouchControllerOverlay extends View {
             final float distToMiddle = (float) Math.hypot(tx - mMiddleGroupX * w, ty - mMiddleGroupY * h);
 
             if (distToLeft < 200f) {
-                mSelectedGroup = 0;
+                mSelectedControl = 0;
             } else if (distToRight < 250f) {
-                mSelectedGroup = 1;
+                mSelectedControl = 1;
             } else if (distToMiddle < 300f) {
-                mSelectedGroup = 2;
+                mSelectedControl = 2;
             } else {
-                mSelectedGroup = -1;
+                mSelectedControl = -1;
             }
 
             mDragLastX = tx;
             mDragLastY = ty;
             mEditGestureMoved = false;
-        } else if (action == MotionEvent.ACTION_MOVE && mSelectedGroup != -1) {
+        } else if (action == MotionEvent.ACTION_MOVE && mSelectedControl != -1) {
             final float dx = tx - mDragLastX;
             final float dy = ty - mDragLastY;
             if (Math.abs(dx) > 0.5f || Math.abs(dy) > 0.5f || event.getPointerCount() > 1) {
@@ -697,23 +704,23 @@ public class TouchControllerOverlay extends View {
             }
 
             if (event.getPointerCount() == 1) {
-                if (mSelectedGroup == 0) {
+                if (mSelectedControl == 0) {
                     mLeftGroupX = Math.max(0.05f, Math.min(0.95f, mLeftGroupX + dx / w));
                     mLeftGroupY = Math.max(0.05f, Math.min(0.95f, mLeftGroupY + dy / h));
-                } else if (mSelectedGroup == 1) {
+                } else if (mSelectedControl == 1) {
                     mRightGroupX = Math.max(0.05f, Math.min(0.95f, mRightGroupX + dx / w));
                     mRightGroupY = Math.max(0.05f, Math.min(0.95f, mRightGroupY + dy / h));
-                } else if (mSelectedGroup == 2) {
+                } else if (mSelectedControl == 2) {
                     mMiddleGroupX = Math.max(0.05f, Math.min(0.95f, mMiddleGroupX + dx / w));
                     mMiddleGroupY = Math.max(0.05f, Math.min(0.95f, mMiddleGroupY + dy / h));
                 }
             } else if (event.getPointerCount() == 2) {
                 final float scaleDiff = dy / h * 2.0f;
-                if (mSelectedGroup == 0) {
+                if (mSelectedControl == 0) {
                     mLeftGroupScale = Math.max(0.5f, Math.min(2.0f, mLeftGroupScale + scaleDiff));
-                } else if (mSelectedGroup == 1) {
+                } else if (mSelectedControl == 1) {
                     mRightGroupScale = Math.max(0.5f, Math.min(2.0f, mRightGroupScale + scaleDiff));
-                } else if (mSelectedGroup == 2) {
+                } else if (mSelectedControl == 2) {
                     mMiddleGroupScale = Math.max(0.5f, Math.min(2.0f, mMiddleGroupScale + scaleDiff));
                 }
             }
@@ -726,12 +733,12 @@ public class TouchControllerOverlay extends View {
             final float midCenterY = mMiddleGroupY * h;
             final float height = 80f * mMiddleGroupScale;
             final float buttonRadius = height * 0.4f;
-            if (mSelectedGroup == 2 && !mEditGestureMoved
+            if (mSelectedControl == 2 && !mEditGestureMoved
                     && Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.5f) {
                 mEditMode = false;
                 saveLayoutSettings();
             }
-            mSelectedGroup = -1;
+            mSelectedControl = -1;
             invalidate();
         }
     }
