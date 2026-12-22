@@ -146,14 +146,27 @@ NEW_IPTV_ENABLED = """dword_result_t XamIsIptvEnabled_entry() {
   // IPTV is not implemented by the Android runtime.
   return X_E_FAIL;
 }"""
-OLD_IPTV_NAME_READ = """  kernel_state()->xconfig()->ReadSetting(
+OLD_IPTV_NAME_FUNCTION = """dword_result_t XamIptvGetServiceName_entry(lpdword_t service_name_ptr) {
+  auto address = kernel_state()->xam_state()->GetIptvNameAddress();
+  auto buffer = kernel_state()->memory()->TranslateVirtual(address);
+  char16_t* data_ptr = reinterpret_cast<char16_t*>(buffer);
+  kernel_state()->xconfig()->ReadSetting(
       X_CONFIG_CATEGORY::XCONFIG_IPTV_CATEGORY,
       XCONFIG_IPTV_SERVICE_PROVIDER_NAME, data_ptr);
   if (*data_ptr == u'\\0') {
     xe::string_util::copy_and_swap_truncating(data_ptr, u"Xenia TV", 9);
-  }"""
-NEW_IPTV_NAME_READ = """  // Keep a harmless local display name; Android has no IPTV provider config.
-  xe::string_util::copy_and_swap_truncating(data_ptr, u"Xenia TV", 9);"""
+  }
+  *service_name_ptr = address;
+
+  return X_ERROR_SUCCESS;
+}"""
+NEW_IPTV_NAME_FUNCTION = """dword_result_t XamIptvGetServiceName_entry(lpdword_t service_name_ptr) {
+  if (service_name_ptr) {
+    *service_name_ptr = 0;
+  }
+  // IPTV is not implemented by this Android runtime.
+  return X_E_FAIL;
+}"""
 OLD_XAM_INFO_CVAR_MARKER = """DEFINE_bool(staging_mode, 0,
             "Enables preview mode in dashboards to render debug information.",
             "Kernel");"""
@@ -328,13 +341,17 @@ def main() -> None:
             fail("Expected old XAM IPTV configuration function exactly once.")
         xam_info_text = xam_info_text.replace(OLD_IPTV_ENABLED, NEW_IPTV_ENABLED, 1)
         xam_info_changed = True
-    if NEW_IPTV_NAME_READ not in xam_info_text:
-        if xam_info_text.count(OLD_IPTV_NAME_READ) != 1:
-            fail("Expected old XAM IPTV service-name lookup exactly once.")
-        xam_info_text = xam_info_text.replace(OLD_IPTV_NAME_READ, NEW_IPTV_NAME_READ, 1)
+    if NEW_IPTV_NAME_FUNCTION not in xam_info_text:
+        if xam_info_text.count(OLD_IPTV_NAME_FUNCTION) != 1:
+            fail("Expected old XAM IPTV service-name function exactly once.")
+        xam_info_text = xam_info_text.replace(
+            OLD_IPTV_NAME_FUNCTION, NEW_IPTV_NAME_FUNCTION, 1
+        )
         xam_info_changed = True
-    if "kernel_state()->xconfig()" in xam_info_text or "xenia/kernel/xconfig.h" in xam_info_text:
-        fail("Obsolete KernelState XConfig API remains in XAM info source.")
+    if ("kernel_state()->xconfig()" in xam_info_text
+            or "xenia/kernel/xconfig.h" in xam_info_text
+            or "GetIptvNameAddress()" in xam_info_text):
+        fail("Obsolete kernel XConfig/IPTV APIs remain in XAM info source.")
     if xam_info_changed:
         xam_info_temp = XAM_INFO_SOURCE.with_suffix(".cc.tmp")
         xam_info_temp.write_text(xam_info_text, encoding="utf-8")
