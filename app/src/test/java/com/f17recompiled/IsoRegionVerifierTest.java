@@ -15,14 +15,14 @@ public class IsoRegionVerifierTest {
             "MICROSOFT*XBOX*MEDIA".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
     @Test public void recognizesFifa17NtscUDefaultXex() throws Exception {
-        assertEquals(IsoRegionVerifier.Region.USA, inspectSynthetic(0x000000FF, FIFA17_TITLE_ID));
+        assertEquals(IsoRegionVerifier.Region.FIFA17, inspectSynthetic(0x000000FF, FIFA17_TITLE_ID));
     }
 
-    @Test public void rejectsNonUsRegion() throws Exception {
-        assertEquals(IsoRegionVerifier.Region.OTHER, inspectSynthetic(0x00FF0000, FIFA17_TITLE_ID));
+    @Test public void acceptsPalEuropeRegion() throws Exception {
+        assertEquals(IsoRegionVerifier.Region.FIFA17, inspectSynthetic(0x00FF0000, FIFA17_TITLE_ID));
     }
 
-    @Test public void rejectsAnotherUsaXboxTitle() throws Exception {
+    @Test public void rejectsAnotherXboxTitle() throws Exception {
         assertEquals(IsoRegionVerifier.Region.OTHER, inspectSynthetic(0x000000FF, 0x454109F2));
     }
 
