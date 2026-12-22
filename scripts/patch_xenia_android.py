@@ -129,6 +129,11 @@ NEW_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
 EMULATOR_SOURCE = XENIA / "src" / "xenia" / "emulator.cc"
 
 XAM_INFO_SOURCE = XENIA / "src" / "xenia" / "kernel" / "xam" / "xam_info.cc"
+XAM_UI_SOURCE = XENIA / "src" / "xenia" / "kernel" / "xam" / "xam_ui.cc"
+OLD_XAM_DIALOG_OPEN = "kernel_state()->xam_state()->is_xam_dialog_present_.store(true);"
+NEW_XAM_DIALOG_OPEN = "kernel_state()->xam_state()->xam_dialogs_shown_.fetch_add(1, std::memory_order_relaxed);"
+OLD_XAM_DIALOG_CLOSE = "kernel_state()->xam_state()->is_xam_dialog_present_.store(false);"
+NEW_XAM_DIALOG_CLOSE = "kernel_state()->xam_state()->xam_dialogs_shown_.fetch_sub(1, std::memory_order_relaxed);"
 OLD_XAM_XCONFIG_INCLUDE = '#include "xenia/kernel/xconfig.h"'
 OLD_AUDIO_FLAGS_READ = """  const auto audio_flags = kernel_state()->xconfig()->ReadSetting<uint32_t>(
       XCONFIG_USER_CATEGORY,
@@ -312,6 +317,45 @@ def main() -> None:
 
     if "A64Backend" not in emulator_text or "xenia/cpu/backend/a64/a64_backend.h" not in emulator_text:
         fail("ARM64 PPC JIT backend is not wired into Emulator::Setup.")
+
+    # Xeo's XAM dialog code used a removed boolean. Current Xenia uses a
+    # reference-counted active-dialog counter; preserve balanced open/close
+    # transitions and drop two stale decrements (one duplicate close callback,
+    # one headless callback that never opened a dialog).
+    if not XAM_UI_SOURCE.is_file():
+        fail(f"XAM UI source is missing: {XAM_UI_SOURCE}")
+    xam_ui_text = XAM_UI_SOURCE.read_text(encoding="utf-8")
+    if OLD_XAM_DIALOG_OPEN in xam_ui_text:
+        if xam_ui_text.count(OLD_XAM_DIALOG_OPEN) != 7:
+            fail("Expected seven legacy XAM dialog-open stores.")
+        xam_ui_text = xam_ui_text.replace(OLD_XAM_DIALOG_OPEN, NEW_XAM_DIALOG_OPEN)
+    if OLD_XAM_DIALOG_CLOSE in xam_ui_text:
+        if xam_ui_text.count(OLD_XAM_DIALOG_CLOSE) != 5:
+            fail("Expected five legacy XAM dialog-close stores.")
+        # The close callback is followed by the dispatch helper's own close;
+        # only decrement once. Headless async dispatch is not an XAM dialog.
+        duplicate_close = "        kernel_state()->xam_state()->is_xam_dialog_present_.store(false);"
+        if xam_ui_text.count(duplicate_close) != 1:
+            fail("Expected the duplicate MessageBox close callback exactly once.")
+        xam_ui_text = xam_ui_text.replace(duplicate_close, "", 1)
+        headless_close = "    kernel_state()->xam_state()->is_xam_dialog_present_.store(false);"
+        if xam_ui_text.count(headless_close) != 2:
+            fail("Expected dialog async and headless async close stores.")
+        # First occurrence belongs to xeXamDispatchDialogAsync; retain it.
+        # The final occurrence belongs to xeXamDispatchHeadlessAsync.
+        headless_index = xam_ui_text.rfind(headless_close)
+        xam_ui_text = xam_ui_text[:headless_index] + xam_ui_text[headless_index + len(headless_close):]
+        xam_ui_text = xam_ui_text.replace(OLD_XAM_DIALOG_CLOSE, NEW_XAM_DIALOG_CLOSE)
+    if "is_xam_dialog_present_" in xam_ui_text:
+        fail("Obsolete XAM dialog boolean remains after migration.")
+    if xam_ui_text.count(NEW_XAM_DIALOG_OPEN) != 7:
+        fail("XAM dialog open counter migration did not produce seven opens.")
+    if xam_ui_text.count(NEW_XAM_DIALOG_CLOSE) != 3:
+        fail("XAM dialog close counter migration did not produce three close sites.")
+    if "xam_ui_text" in locals():
+        xam_ui_temp = XAM_UI_SOURCE.with_suffix(".cc.tmp")
+        xam_ui_temp.write_text(xam_ui_text, encoding="utf-8")
+        xam_ui_temp.replace(XAM_UI_SOURCE)
 
     # Xeo's XAM metadata patch predates the removal of KernelState::xconfig.
     # Audio uses Xenia's current audio_flag cvar; IPTV remains an explicit stub.
