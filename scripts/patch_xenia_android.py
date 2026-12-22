@@ -128,6 +128,12 @@ NEW_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
 
 EMULATOR_SOURCE = XENIA / "src" / "xenia" / "emulator.cc"
 
+OLD_XCONFIG_LANGUAGE = """      title_name_ = game_info_database_->GetTitleName(static_cast<XLanguage>(
+          kernel_state_->xconfig()->ReadSetting<uint32_t>(
+              kernel::XCONFIG_USER_CATEGORY, kernel::XCONFIG_USER_LANGUAGE)));"""
+NEW_XCONFIG_LANGUAGE = """      title_name_ = game_info_database_->GetTitleName(
+          static_cast<XLanguage>(cvars::user_language));"""
+
 OLD_A64_INCLUDE = """#if XE_ARCH_AMD64
 #include "xenia/cpu/backend/x64/x64_backend.h"
 #endif  // XE_ARCH"""
@@ -236,6 +242,13 @@ def main() -> None:
 
     emulator_text = EMULATOR_SOURCE.read_text(encoding="utf-8")
     emulator_changed = False
+    # Xeo's game-info fallback used KernelState::xconfig, removed by this
+    # Xenia pin. Reuse the user_language cvar already used by its XDBF path.
+    if NEW_XCONFIG_LANGUAGE not in emulator_text:
+        if emulator_text.count(OLD_XCONFIG_LANGUAGE) != 1:
+            fail("Expected obsolete game-info xconfig language lookup not found exactly once.")
+        emulator_text = emulator_text.replace(OLD_XCONFIG_LANGUAGE, NEW_XCONFIG_LANGUAGE, 1)
+        emulator_changed = True
     # Newer reviewed Xenia ARM64 pins already contain A64Backend. Keep support
     # for the older Xeo baseline, but do not re-apply patches already upstream.
     if "xenia/cpu/backend/a64/a64_backend.h" not in emulator_text:
