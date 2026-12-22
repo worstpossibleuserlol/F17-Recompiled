@@ -39,6 +39,18 @@ else()
 endif()"""
 
 APP_MAIN = XENIA / "src" / "xenia" / "app" / "xenia_main.cc"
+ANDROID_HID_HEADER = XENIA / "src" / "xenia" / "hid" / "android_input_driver.h"
+OLD_APP_FLUSH = "  xe::FlushLog();"
+NEW_APP_FLUSH = "  xe::ShutdownLogging();"
+OLD_HID_INPUT_TYPE = """  X_RESULT GetKeystroke(uint32_t user_index, uint32_t flags,
+                        X_INPUT_KEYSTROKE* out_keystroke) override;
+
+  static void SetButtonState"""
+NEW_HID_INPUT_TYPE = """  X_RESULT GetKeystroke(uint32_t user_index, uint32_t flags,
+                        X_INPUT_KEYSTROKE* out_keystroke) override;
+  InputType GetInputType() const override { return InputType::Controller; }
+
+  static void SetButtonState"""
 
 OLD_APP_BLOCK = """set(XE_APP_SRCS
   ${XE_SRC}/xenia/app/xenia_main.cc
@@ -290,8 +302,34 @@ def main() -> None:
         app_temp.write_text(app_text, encoding="utf-8")
         app_temp.replace(APP_MAIN)
 
+    # The pinned Xenia logging API replaced FlushLog with ShutdownLogging.
+    if NEW_APP_FLUSH not in app_text:
+        if app_text.count(OLD_APP_FLUSH) != 1:
+            fail("Expected the obsolete app logging shutdown call exactly once.")
+        app_text = app_text.replace(OLD_APP_FLUSH, NEW_APP_FLUSH, 1)
+        app_changed = True
+    if "xe::FlushLog();" in app_text:
+        fail("Obsolete app FlushLog call remains.")
+    if app_changed:
+        app_temp = APP_MAIN.with_suffix(".cc.tmp")
+        app_temp.write_text(app_text, encoding="utf-8")
+        app_temp.replace(APP_MAIN)
+
     if "AndroidInputDriver" not in app_text or 'factory.Add("android"' not in app_text:
         fail("Android gamepad input driver was not registered in the emulator HID factory.")
+
+    if not ANDROID_HID_HEADER.is_file():
+        fail(f"Android HID driver header is missing: {ANDROID_HID_HEADER}")
+    hid_header_text = ANDROID_HID_HEADER.read_text(encoding="utf-8")
+    if NEW_HID_INPUT_TYPE not in hid_header_text:
+        if hid_header_text.count(OLD_HID_INPUT_TYPE) != 1:
+            fail("Expected Android HID GetKeystroke declaration exactly once.")
+        hid_header_text = hid_header_text.replace(OLD_HID_INPUT_TYPE, NEW_HID_INPUT_TYPE, 1)
+        hid_temp = ANDROID_HID_HEADER.with_suffix(".h.tmp")
+        hid_temp.write_text(hid_header_text, encoding="utf-8")
+        hid_temp.replace(ANDROID_HID_HEADER)
+    if "InputType GetInputType() const override" not in hid_header_text:
+        fail("Android HID driver does not implement InputDriver::GetInputType().")
 
     emulator_text = EMULATOR_SOURCE.read_text(encoding="utf-8")
     emulator_changed = False
