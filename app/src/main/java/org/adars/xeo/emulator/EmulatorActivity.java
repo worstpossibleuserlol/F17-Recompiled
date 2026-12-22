@@ -60,8 +60,8 @@ public final class EmulatorActivity extends WindowedAppActivity {
         menuButton.setBackground(menuBackground);menuButton.setElevation(dp(8));
         menuButton.setContentDescription("Open F17 game menu");
         menuButton.setOnClickListener(v->showGameMenu());
-        FrameLayout.LayoutParams menuParams=new FrameLayout.LayoutParams(dp(112),dp(42),Gravity.TOP|Gravity.END);
-        menuParams.topMargin=dp(12);menuParams.rightMargin=dp(12);
+        FrameLayout.LayoutParams menuParams=new FrameLayout.LayoutParams(dp(112),dp(42),Gravity.TOP|Gravity.START);
+        menuParams.topMargin=dp(12);menuParams.leftMargin=dp(12);
         root.addView(menuButton,menuParams);
         setContentView(root);
         setWindowSurfaceView(surface);
@@ -124,6 +124,7 @@ public final class EmulatorActivity extends WindowedAppActivity {
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
 
     private void showGameMenu() {
+        if(touchOverlay!=null)touchOverlay.releaseAllInputs();
         final boolean visible=touchOverlay!=null&&touchOverlay.areControlsVisible();
         final String[] actions={"RESUME GAME","RETURN TO F17 MENU","CUSTOMIZE CONTROLLER",
                 visible?"HIDE TOUCH CONTROLS":"SHOW TOUCH CONTROLS","RESET CONTROLLER LAYOUT","EXIT F17 APP"};
