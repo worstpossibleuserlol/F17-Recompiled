@@ -144,24 +144,35 @@ public class TouchControllerOverlay extends View {
         mPaint.setAlpha(Math.round(Color.alpha(color) * mOpacity));
     }
 
+    private float readLayoutFloat(SharedPreferences prefs, String key, float fallback,
+                                  float min, float max) {
+        try {
+            return clampFinite(prefs.getFloat(key, fallback), min, max, fallback);
+        } catch (ClassCastException corruptValue) {
+            // A stale or damaged preference must not crash game startup.
+            prefs.edit().remove(key).apply();
+            return fallback;
+        }
+    }
+
     private void loadLayoutSettings() {
         final SharedPreferences prefs = getContext().getSharedPreferences("TouchController", Context.MODE_PRIVATE);
-        mLeftGroupX = clampFinite(prefs.getFloat("leftX", 0.15f), 0.05f, 0.95f, 0.15f);
-        mLeftGroupY = clampFinite(prefs.getFloat("leftY", 0.70f), 0.05f, 0.95f, 0.70f);
-        mLeftGroupScale = clampFinite(prefs.getFloat("leftScale", 1.0f), 0.5f, 2.0f, 1.0f);
+        mLeftGroupX = readLayoutFloat(prefs, "leftX", 0.15f, 0.05f, 0.95f);
+        mLeftGroupY = readLayoutFloat(prefs, "leftY", 0.70f, 0.05f, 0.95f);
+        mLeftGroupScale = readLayoutFloat(prefs, "leftScale", 1.0f, 0.5f, 2.0f);
 
-        mRightGroupX = clampFinite(prefs.getFloat("rightX", 0.85f), 0.05f, 0.95f, 0.85f);
-        mRightGroupY = clampFinite(prefs.getFloat("rightY", 0.70f), 0.05f, 0.95f, 0.70f);
-        mRightGroupScale = clampFinite(prefs.getFloat("rightScale", 1.0f), 0.5f, 2.0f, 1.0f);
+        mRightGroupX = readLayoutFloat(prefs, "rightX", 0.85f, 0.05f, 0.95f);
+        mRightGroupY = readLayoutFloat(prefs, "rightY", 0.70f, 0.05f, 0.95f);
+        mRightGroupScale = readLayoutFloat(prefs, "rightScale", 1.0f, 0.5f, 2.0f);
 
-        mMiddleGroupX = clampFinite(prefs.getFloat("middleX", 0.50f), 0.05f, 0.95f, 0.50f);
-        mMiddleGroupY = clampFinite(prefs.getFloat("middleY", 0.10f), 0.05f, 0.95f, 0.10f);
-        mMiddleGroupScale = clampFinite(prefs.getFloat("middleScale", 1.0f), 0.5f, 2.0f, 1.0f);
+        mMiddleGroupX = readLayoutFloat(prefs, "middleX", 0.50f, 0.05f, 0.95f);
+        mMiddleGroupY = readLayoutFloat(prefs, "middleY", 0.10f, 0.05f, 0.95f);
+        mMiddleGroupScale = readLayoutFloat(prefs, "middleScale", 1.0f, 0.5f, 2.0f);
 
-        mOpacity = clampFinite(prefs.getFloat("opacity", 0.50f), 0.0f, 1.0f, 0.50f);
+        mOpacity = readLayoutFloat(prefs, "opacity", 0.50f, 0.0f, 1.0f);
         for (int i = 0; i < CONTROL_COUNT; i++) {
-            mControlOffsetX[i] = clampFinite(prefs.getFloat("controlX" + i, 0f), -1f, 1f, 0f);
-            mControlOffsetY[i] = clampFinite(prefs.getFloat("controlY" + i, 0f), -1f, 1f, 0f);
+            mControlOffsetX[i] = readLayoutFloat(prefs, "controlX" + i, 0f, -1f, 1f);
+            mControlOffsetY[i] = readLayoutFloat(prefs, "controlY" + i, 0f, -1f, 1f);
         }
     }
 
@@ -176,7 +187,7 @@ public class TouchControllerOverlay extends View {
             editor.putFloat("controlX" + i, mControlOffsetX[i]);
             editor.putFloat("controlY" + i, mControlOffsetY[i]);
         }
-        editor.commit();
+        editor.apply();
     }
 
     public static void resetSavedLayout(final Context context) {
@@ -196,6 +207,22 @@ public class TouchControllerOverlay extends View {
 
     public void setOnControllerInputListener(final OnControllerInputListener listener) {
         mInputListener = listener;
+    }
+
+    public boolean areControlsVisible() {
+        return mControlsVisible;
+    }
+
+    public boolean isEditMode() {
+        return mEditMode;
+    }
+
+    public void resetLayout() {
+        resetSavedLayout(getContext());
+        loadLayoutSettings();
+        mEditMode = false;
+        resetInputState();
+        invalidate();
     }
 
     public void setControlsVisible(final boolean visible) {
@@ -393,6 +420,7 @@ public class TouchControllerOverlay extends View {
         final float startX = controlX(C_START, getWidth()), startY = controlY(C_START, getHeight());
 
         // Guide Button (center)
+        mPaint.setTextAlign(Paint.Align.CENTER);
         mPaint.setStyle((mButtonsState & GUIDE) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.LTGRAY);
         canvas.drawCircle(gx, gy, buttonRadius * 1.3f, mPaint);
@@ -453,6 +481,7 @@ public class TouchControllerOverlay extends View {
         canvas.drawRoundRect(new RectF(rightTriggerX, rightTriggerY, rightTriggerX + bumperW, rightTriggerY + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         canvas.drawText("RT", rightTriggerX + bumperW * 0.5f, rightTriggerY + bumperH * 0.65f, mPaint);
+        mPaint.setTextAlign(Paint.Align.LEFT);
     }
 
     private void drawEditModeIndicators(final Canvas canvas, final int w, final int h,
@@ -608,25 +637,25 @@ public class TouchControllerOverlay extends View {
             final boolean overDpad = Math.hypot(tx - dpadX, ty - dpadY) <= dpadRadius;
             if (overDpad) {
                 if (mDpadPointerId == -1) mDpadPointerId = pointerId;
-            } else {
+            } else if (mLeftStickPointerId == -1 && mLeftThumbPointerId == -1) {
                 final float leftDistance = (float) Math.hypot(tx - leftStickX, ty - leftStickY);
                 if (leftDistance <= leftBaseRadius) {
-                    if (leftDistance <= leftBaseRadius * 0.36f && mLeftThumbPointerId == -1) {
+                    if (leftDistance <= leftBaseRadius * 0.36f) {
                         mLeftThumbPointerId = pointerId;
-                    } else if (mLeftStickPointerId == -1) {
+                    } else {
                         mLeftStickPointerId = pointerId;
                     }
                 }
             }
 
-            // The inner stick area is the L3/R3 click region; the rest of the
-            // visible stick ring controls the analog axis. A click pointer can
-            // still move the stick, matching a physical stick-click while aimed.
+            // One touch pointer owns each physical stick at a time. This
+            // prevents two fingers from fighting over the same analog axes.
             final float rightDistance = (float) Math.hypot(tx - rightStickX, ty - rightStickY);
-            if (rightDistance <= rightBaseRadius) {
-                if (rightDistance <= rightBaseRadius * 0.36f && mRightThumbPointerId == -1) {
+            if (mRightStickPointerId == -1 && mRightThumbPointerId == -1
+                    && rightDistance <= rightBaseRadius) {
+                if (rightDistance <= rightBaseRadius * 0.36f) {
                     mRightThumbPointerId = pointerId;
-                } else if (mRightStickPointerId == -1) {
+                } else {
                     mRightStickPointerId = pointerId;
                 }
             }
@@ -637,8 +666,24 @@ public class TouchControllerOverlay extends View {
             final int activeIndex = event.getActionIndex();
             final int pointerId = event.getPointerId(activeIndex);
 
-            if (pointerId == mLeftThumbPointerId) mLeftThumbPointerId = -1;
-            if (pointerId == mRightThumbPointerId) mRightThumbPointerId = -1;
+            if (pointerId == mLeftThumbPointerId) {
+                mLeftThumbPointerId = -1;
+                if (mLeftStickPointerId == -1) {
+                    mLeftStickTrackX = 0;
+                    mLeftStickTrackY = 0;
+                    mLX = 0;
+                    mLY = 0;
+                }
+            }
+            if (pointerId == mRightThumbPointerId) {
+                mRightThumbPointerId = -1;
+                if (mRightStickPointerId == -1) {
+                    mRightStickTrackX = 0;
+                    mRightStickTrackY = 0;
+                    mRX = 0;
+                    mRY = 0;
+                }
+            }
             if (pointerId == mLeftStickPointerId) {
                 mLeftStickPointerId = -1;
                 mLeftStickTrackX = 0;

@@ -6,6 +6,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import com.f17recompiled.RuntimeBridge;
 
 /** F17's in-process Xenia surface; JNI expects this exact class name. */
@@ -58,14 +59,66 @@ public final class EmulatorActivity extends WindowedAppActivity {
         }
     }
     @Override public void onBackPressed() {
-        new AlertDialog.Builder(this).setTitle("Exit FIFA 17?")
-                .setMessage("Close this game session and return to F17 Recompiled?")
-                .setNegativeButton("CANCEL", null)
-                .setPositiveButton("EXIT", (d, w) -> {
-                    getSharedPreferences("f17_settings", MODE_PRIVATE).edit()
-                            .putBoolean("last_session_started", false).apply();
-                    finish();
-                }).show();
+        final boolean visible = touchOverlay != null && touchOverlay.areControlsVisible();
+        final String[] actions = {
+                "CUSTOMIZE CONTROLLER",
+                visible ? "HIDE TOUCH CONTROLS" : "SHOW TOUCH CONTROLS",
+                "RESET CONTROLLER LAYOUT",
+                "EXIT GAME"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("FIFA 17")
+                .setItems(actions, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            if (touchOverlay != null) {
+                                if (!touchOverlay.areControlsVisible()) {
+                                    touchOverlay.setControlsVisible(true);
+                                    getSharedPreferences("f17_settings", MODE_PRIVATE)
+                                            .edit().putBoolean("touch", true).apply();
+                                }
+                                if (!touchOverlay.isEditMode()) {
+                                    touchOverlay.toggleEditMode();
+                                }
+                                Toast.makeText(this,
+                                        "Drag controls, then tap DONE to save.",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            break;
+                        case 1:
+                            if (touchOverlay != null) {
+                                final boolean show = !touchOverlay.areControlsVisible();
+                                touchOverlay.setControlsVisible(show);
+                                getSharedPreferences("f17_settings", MODE_PRIVATE)
+                                        .edit().putBoolean("touch", show).apply();
+                            }
+                            break;
+                        case 2:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("RESET CONTROLLER LAYOUT?")
+                                    .setMessage("Move every Xbox 360 control back to its default position?")
+                                    .setNegativeButton("CANCEL", null)
+                                    .setPositiveButton("RESET", (d, w) -> {
+                                        if (touchOverlay != null) touchOverlay.resetLayout();
+                                        Toast.makeText(this, "Controller layout reset",
+                                                Toast.LENGTH_SHORT).show();
+                                    }).show();
+                            break;
+                        case 3:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("EXIT FIFA 17?")
+                                    .setMessage("Close this game session and return to F17 Recompiled?")
+                                    .setNegativeButton("CANCEL", null)
+                                    .setPositiveButton("EXIT", (d, w) -> {
+                                        getSharedPreferences("f17_settings", MODE_PRIVATE).edit()
+                                                .putBoolean("last_session_started", false).apply();
+                                        finish();
+                                    }).show();
+                            break;
+                    }
+                })
+                .setNegativeButton("CLOSE", null)
+                .show();
     }
     @Override protected void onDestroy() {
         if (touchOverlay != null) touchOverlay.releaseAllInputs();
