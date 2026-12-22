@@ -59,6 +59,8 @@ public final class EmulatorActivity extends WindowedAppActivity {
         }
     }
     @Override public void onBackPressed() {
+        // A modal menu must never leave a held virtual button or analog axis active.
+        if (touchOverlay != null) touchOverlay.releaseAllInputs();
         final boolean visible = touchOverlay != null && touchOverlay.areControlsVisible();
         final String[] actions = {
                 "CUSTOMIZE CONTROLLER",
