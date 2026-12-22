@@ -21,6 +21,11 @@ TARGET_SOURCE = BASE / "console_window_android.cc"
 # Xeo's pinned Xenia revision already uses a portable pthread_t conversion.
 # Do not patch mutex.cc: this revision has no such implementation there.
 
+OLD_FILTER = 'list(FILTER XE_BASE_SRCS EXCLUDE REGEX "test|_demo|debugging_mac|console_app_main")'
+NEW_FILTER = 'list(FILTER XE_BASE_SRCS EXCLUDE REGEX "test|_demo|debugging_mac|console_app_main|console_window_posix")'
+PLATFORM_ANCHOR = "set(XE_BASE_PLATFORM_SRCS\n"
+PLATFORM_LINE = "  " + "$" + "{XE_SRC}/xenia/base/console_window_android.cc\n"
+
 
 
 def fail(message: str) -> None:
