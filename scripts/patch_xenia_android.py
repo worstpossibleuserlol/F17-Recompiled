@@ -114,10 +114,16 @@ NEW_HID_OPTIONS = """#if XE_PLATFORM_WIN32
 #endif"""
 
 OLD_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
+#if XE_PLATFORM_WIN32
+    factory.Add("xinput", xe::hid::xinput::Create);
+#endif  // XE_PLATFORM_WIN32
 #if !XE_PLATFORM_ANDROID
     factory.Add("sdl", xe::hid::sdl::Create);
 #endif  // !XE_PLATFORM_ANDROID"""
 NEW_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
+#if XE_PLATFORM_WIN32
+    factory.Add("xinput", xe::hid::xinput::Create);
+#endif  // XE_PLATFORM_WIN32
 #if XE_PLATFORM_ANDROID
     factory.Add("android", [](ui::Window* window, size_t window_z_order)
                     -> std::unique_ptr<hid::InputDriver> {

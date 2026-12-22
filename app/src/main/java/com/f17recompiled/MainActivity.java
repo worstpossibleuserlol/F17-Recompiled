@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private String page = "home", isoName;
     private Uri isoUri, isoCheckUri;
     private RuntimeBridge.Region isoRegion = RuntimeBridge.Region.UNKNOWN;
+    private boolean isoAccessValid;
     private boolean isoCheckRunning;
     private boolean autoLaunchPending;
     private final ExecutorService isoExecutor = Executors.newSingleThreadExecutor();
@@ -62,7 +63,8 @@ public class MainActivity extends Activity {
         // After a successful first launch, reopening F17 boots the saved game
         // directly once the persisted ISO is verified again.
         autoLaunchPending = prefs.getInt("startup", 0) == 1
-                && prefs.getBoolean("last_session_started", false) && isoUri != null;
+                && prefs.getBoolean("last_session_started", false)
+                && isoUri != null && isoAccessValid;
         if (autoLaunchPending && isoRegion == RuntimeBridge.Region.USA) {
             autoLaunchPending = false;
             launchGame();
@@ -73,9 +75,12 @@ public class MainActivity extends Activity {
     @Override public void onResume() {
         super.onResume();
         if (prefs != null && host != null) {
-            boolean before = isoUri != null;
+            Uri beforeUri = isoUri;
+            boolean beforeAccess = isoAccessValid;
             restoreIso();
-            if (before != (isoUri != null) && "home".equals(page)) showPage("home");
+            boolean uriChanged = beforeUri == null ? isoUri != null : !beforeUri.equals(isoUri);
+            if ((uriChanged || beforeAccess != isoAccessValid)
+                    && ("home".equals(page) || "storage".equals(page))) showPage(page);
         }
     }
     @Override protected void onDestroy() {
@@ -149,7 +154,7 @@ public class MainActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL); actions.setGravity(Gravity.CENTER_VERTICAL);
         body.addView(actions, new LinearLayout.LayoutParams(0, -1, 1.1f));
-        boolean canLaunch = isoUri != null && readable(isoUri)
+        boolean canLaunch = isoUri != null && isoAccessValid
                 && isoRegion == RuntimeBridge.Region.USA
                 && RuntimeBridge.isReady(this);
         action(actions, "LAUNCH", canLaunch ? "Start FIFA 17" : launchBlockedReason(),
@@ -414,6 +419,7 @@ public class MainActivity extends Activity {
         }
         isoUri=uri;
         isoName=name;
+        isoAccessValid=true;
         isoRegion=RuntimeBridge.Region.UNKNOWN;
         prefs.edit().putString("iso_uri",uri.toString()).putString("iso_name",name)
                 .putBoolean("last_session_started",false).apply();
@@ -549,10 +555,31 @@ public class MainActivity extends Activity {
 
     private void restoreIso() {
         String stored=prefs.getString("iso_uri",null);
-        if(stored==null){isoUri=null;isoName=null;isoRegion=RuntimeBridge.Region.UNKNOWN;return;}
+        if(stored==null){
+            isoUri=null;
+            isoName=null;
+            isoAccessValid=false;
+            isoRegion=RuntimeBridge.Region.UNKNOWN;
+            return;
+        }
         Uri u=Uri.parse(stored);
-        if(readable(u)){isoUri=u;isoName=prefs.getString("iso_name",displayName(u));if(isoRegion==RuntimeBridge.Region.UNKNOWN)verifyIsoAsync(u,false);}
-        else clearIso();
+        isoUri=u;
+        isoName=prefs.getString("iso_name",displayName(u));
+        // A transient provider read failure must not erase the user's saved URI
+        // or release its persisted permission. Keep the reference and expose an
+        // access-lost state so the user can reselect the same document.
+        isoAccessValid=hasPersistedReadGrant(u) && readable(u);
+        if(isoAccessValid) {
+            if(isoRegion==RuntimeBridge.Region.UNKNOWN)verifyIsoAsync(u,false);
+        } else {
+            isoRegion=RuntimeBridge.Region.UNKNOWN;
+        }
+    }
+    private boolean hasPersistedReadGrant(Uri uri) {
+        for(android.content.UriPermission permission:getContentResolver().getPersistedUriPermissions()) {
+            if(uri.equals(permission.getUri()) && permission.isReadPermission())return true;
+        }
+        return false;
     }
     private String displayName(Uri u) {
         try(Cursor c=getContentResolver().query(u,null,null,null,null)){
@@ -574,7 +601,7 @@ public class MainActivity extends Activity {
     private void clearIso() {
         autoLaunchPending = false;
         if(isoUri!=null)try{getContentResolver().releasePersistableUriPermission(isoUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
-        isoUri=null;isoName=null;
+        isoUri=null;isoName=null;isoAccessValid=false;isoRegion=RuntimeBridge.Region.UNKNOWN;
         prefs.edit().remove("iso_uri").remove("iso_name").putBoolean("last_session_started",false).apply();
     }
     private void clearCache() {
@@ -588,9 +615,15 @@ public class MainActivity extends Activity {
         f.delete();
     }
     private void launchGame() {
-        if(isoUri==null||!readable(isoUri)) {
-            clearIso();
+        if(isoUri==null) {
             showPage("home");
+            info("No ISO imported","Choose the FIFA 17 Xbox 360 USA image first.");
+            return;
+        }
+        if(!isoAccessValid || !readable(isoUri)) {
+            isoAccessValid=false;
+            showPage("home");
+            info("ISO access lost","F17 kept the saved file reference, but Android could not open it. Re-import the document to restore access.");
             return;
         }
         if(isoRegion!=RuntimeBridge.Region.USA) {
@@ -613,7 +646,8 @@ public class MainActivity extends Activity {
     }
 
     private String launchBlockedReason() {
-        if(isoUri==null||!readable(isoUri)) return "Import the FIFA 17 USA ISO first";
+        if(isoUri==null) return "Import the FIFA 17 USA ISO first";
+        if(!isoAccessValid) return "ISO access lost · re-import the document";
         RuntimeBridge.Region region=isoRegion;
         if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 USA required";
         if(region!=RuntimeBridge.Region.USA) return "USA region not verified";
@@ -623,7 +657,7 @@ public class MainActivity extends Activity {
 
     private String isoStatus() {
         if(isoUri==null)return "NO ISO IMPORTED";
-        if(!readable(isoUri))return "ACCESS LOST · RE-IMPORT";
+        if(!isoAccessValid)return "ACCESS LOST · RE-IMPORT";
         RuntimeBridge.Region r=isoRegion;
         if(r==RuntimeBridge.Region.USA)return "USA REGION VERIFIED";
         if(r==RuntimeBridge.Region.OTHER)return "WRONG GAME/REGION · FIFA 17 USA REQUIRED";
