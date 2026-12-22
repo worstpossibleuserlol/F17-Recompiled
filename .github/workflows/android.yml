@@ -91,7 +91,7 @@ jobs:
           unzip -l "$APK" | grep -E 'lib/arm64-v8a/libxeo\.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: F17-Recompiled-1.0.0-alpha-ARM64-debug
+          name: F17-Recompiled-1.0.1-alpha-ARM64-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

@@ -507,7 +507,7 @@ public class MainActivity extends Activity {
         choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open start menu","Resume last game"},1);
         row(l,"LAST SESSION",prefs.getBoolean("last_session_started",false)?"Resume marker saved":"No game session waiting to resume",
                 ()->info("Session status",prefs.getBoolean("last_session_started",false)
-                        ?"F17 will reopen the saved FIFA 17 session when Resume last game is selected. Use the in-game F17 MENU button to return here."
+                        ?"F17 will reopen the saved FIFA 17 session when Resume last game is selected. Press Android Back during gameplay to open the session menu and choose RETURN TO F17 MENU."
                         :"The next app launch opens the start menu."));
         row(l,"SAVED GAME IMAGE",isoUri==null?"No imported ISO":isoName+" · "+(isoAccessValid?"permission retained":"permission needs repair"),
                 ()->showPage("library"));
@@ -516,7 +516,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Start menu will open next time · ISO remains saved",Toast.LENGTH_LONG).show();
             showPage("session");
         });
-        note(l,"When a game is running, tap the always-visible F17 MENU control at the upper-right or press Android Back. Choose RETURN TO F17 MENU to end only the game session; the imported ISO and its saved Android permission remain intact.");
+        note(l,"While a game is running, press Android Back to open the session menu. Choose RETURN TO F17 MENU to end only the game session; the imported ISO and its saved Android permission remain intact. Choose EXIT F17 APP to close the app while preserving automatic resume for the next launch.");
         return scroll(l);
     }
 
