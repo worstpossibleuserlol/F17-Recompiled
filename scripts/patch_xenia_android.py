@@ -339,10 +339,10 @@ def main() -> None:
             fail("Expected the duplicate MessageBox close callback exactly once.")
         xam_ui_text = xam_ui_text.replace(duplicate_close, "", 1)
         headless_close = "    kernel_state()->xam_state()->is_xam_dialog_present_.store(false);"
-        if xam_ui_text.count(headless_close) != 2:
+        if xam_ui_text.count(headless_close) != 4:
             fail("Expected dialog async and headless async close stores.")
-        # First occurrence belongs to xeXamDispatchDialogAsync; retain it.
-        # The final occurrence belongs to xeXamDispatchHeadlessAsync.
+        # The four-space prefix also matches the two six-space sync closes.
+        # Remove only the final occurrence, which belongs to headless dispatch.
         headless_index = xam_ui_text.rfind(headless_close)
         xam_ui_text = xam_ui_text[:headless_index] + xam_ui_text[headless_index + len(headless_close):]
         xam_ui_text = xam_ui_text.replace(OLD_XAM_DIALOG_CLOSE, NEW_XAM_DIALOG_CLOSE)
