@@ -15,16 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 XEO = ROOT / "runtime" / "xeo"
 CMAKE = XEO / "app" / "src" / "main" / "cpp" / "CMakeLists.txt"
 XENIA = XEO / "xenia-upstream"
-BASE = XENIA / "src" / "xenia" / "base"
-PATCH_SOURCE = ROOT / "patches" / "xenia" / "base" / "console_window_android.cc"
-TARGET_SOURCE = BASE / "console_window_android.cc"
-# Xeo's pinned Xenia revision already uses a portable pthread_t conversion.
-# Do not patch mutex.cc: this revision has no such implementation there.
-
-OLD_FILTER = 'list(FILTER XE_BASE_SRCS EXCLUDE REGEX "test|_demo|debugging_mac|console_app_main")'
-NEW_FILTER = 'list(FILTER XE_BASE_SRCS EXCLUDE REGEX "test|_demo|debugging_mac|console_app_main|console_window_posix")'
-PLATFORM_ANCHOR = "set(XE_BASE_PLATFORM_SRCS\n"
-PLATFORM_LINE = "  " + "$" + "{XE_SRC}/xenia/base/console_window_android.cc\n"
+# Xeo's pinned Xenia revision uses the console.h / console_posix.cc interface;
+# it no longer has a ConsoleWindow class or needs an Android terminal stub.
 
 OLD_PATCHER_BLOCK = """set(XE_PATCHER_SRCS
   ${XE_SRC}/xenia/patcher/patch_db.cc
@@ -196,21 +188,7 @@ def main() -> None:
         fail(f"Xeo Android app entry point is missing: {APP_MAIN}")
     if not EMULATOR_SOURCE.is_file():
         fail(f"Xeo emulator implementation is missing: {EMULATOR_SOURCE}")
-    if not PATCH_SOURCE.is_file():
-        fail(f"Owned patch source is missing: {PATCH_SOURCE}")
-
-    source = PATCH_SOURCE.read_text(encoding="utf-8")
-    if TARGET_SOURCE.exists():
-        current = TARGET_SOURCE.read_text(encoding="utf-8")
-        if current != source:
-            fail(f"Refusing to overwrite different upstream file: {TARGET_SOURCE}")
-    else:
-        TARGET_SOURCE.write_text(source, encoding="utf-8")
-
-    # The pinned Xenia source has no legacy pthread_self uintptr_t cast in mutex.cc.
-    # Treat this as a no-op rather than rejecting a clean upstream revision.
-    print("Android compatibility patch: pthread_t adaptation not needed for pinned Xenia revision.")
-
+    # Android's pinned source uses the upstream pthread_t implementation directly.
     cmake_text = CMAKE.read_text(encoding="utf-8")
     changed = False
 
@@ -230,23 +208,6 @@ def main() -> None:
             fail("Expected CPU source-list marker not found exactly once.")
         cmake_text = cmake_text.replace(marker, A64_CPU_SOURCES + marker, 1)
         changed = True
-    if NEW_FILTER not in cmake_text:
-        if cmake_text.count(OLD_FILTER) != 1:
-            fail("Expected source-filter anchor not found exactly once; upstream CMake changed.")
-        cmake_text = cmake_text.replace(OLD_FILTER, NEW_FILTER, 1)
-        changed = True
-
-    if "console_window_android.cc" not in cmake_text:
-        if cmake_text.count(PLATFORM_ANCHOR) != 1:
-            fail("Expected Android platform-source anchor not found exactly once.")
-        cmake_text = cmake_text.replace(
-            PLATFORM_ANCHOR, PLATFORM_ANCHOR + PLATFORM_LINE, 1
-        )
-        changed = True
-
-    if "console_window_posix" not in cmake_text or "console_window_android.cc" not in cmake_text:
-        fail("Post-patch CMake validation failed.")
-
     if changed:
         temp = CMAKE.with_suffix(".cmake.tmp")
         temp.write_text(cmake_text, encoding="utf-8")
@@ -275,12 +236,14 @@ def main() -> None:
 
     emulator_text = EMULATOR_SOURCE.read_text(encoding="utf-8")
     emulator_changed = False
-    if NEW_A64_INCLUDE not in emulator_text:
+    # Newer reviewed Xenia ARM64 pins already contain A64Backend. Keep support
+    # for the older Xeo baseline, but do not re-apply patches already upstream.
+    if "xenia/cpu/backend/a64/a64_backend.h" not in emulator_text:
         if emulator_text.count(OLD_A64_INCLUDE) != 1:
             fail("Expected emulator CPU-backend include block not found exactly once.")
         emulator_text = emulator_text.replace(OLD_A64_INCLUDE, NEW_A64_INCLUDE, 1)
         emulator_changed = True
-    if NEW_A64_FACTORY not in emulator_text:
+    if "A64Backend" not in emulator_text:
         if emulator_text.count(OLD_A64_FACTORY) != 1:
             fail("Expected emulator CPU-backend factory block not found exactly once.")
         emulator_text = emulator_text.replace(OLD_A64_FACTORY, NEW_A64_FACTORY, 1)
@@ -293,7 +256,7 @@ def main() -> None:
     if "A64Backend" not in emulator_text or "xenia/cpu/backend/a64/a64_backend.h" not in emulator_text:
         fail("ARM64 PPC JIT backend is not wired into Emulator::Setup.")
 
-    print("Android compatibility patch: PASS (Android console, HID and ARM64 PPC JIT wired; optional app files guarded).")
+    print("Android compatibility patch: PASS (HID and ARM64 PPC JIT wired; optional app files guarded).")
 
 
 if __name__ == "__main__":
