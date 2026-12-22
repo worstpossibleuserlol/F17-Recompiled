@@ -130,6 +130,10 @@ EMULATOR_SOURCE = XENIA / "src" / "xenia" / "emulator.cc"
 
 XAM_INFO_SOURCE = XENIA / "src" / "xenia" / "kernel" / "xam" / "xam_info.cc"
 XAM_UI_SOURCE = XENIA / "src" / "xenia" / "kernel" / "xam" / "xam_ui.cc"
+ANDROID_WINDOW_SOURCE = XENIA / "src" / "xenia" / "ui" / "window_android.cc"
+OLD_WINDOW_RESIZE_CALL = """OnActualSizeUpdate(physical_width, physical_height,
+                     WindowResizeAction::kManual, destruction_receiver);"""
+NEW_WINDOW_RESIZE_CALL = "OnActualSizeUpdate(physical_width, physical_height, destruction_receiver);"
 OLD_XAM_DIALOG_OPEN = "kernel_state()->xam_state()->is_xam_dialog_present_.store(true);"
 NEW_XAM_DIALOG_OPEN = "kernel_state()->xam_state()->xam_dialogs_shown_.fetch_add(1, std::memory_order_relaxed);"
 OLD_XAM_DIALOG_CLOSE = "kernel_state()->xam_state()->is_xam_dialog_present_.store(false);"
@@ -356,6 +360,23 @@ def main() -> None:
         xam_ui_temp = XAM_UI_SOURCE.with_suffix(".cc.tmp")
         xam_ui_temp.write_text(xam_ui_text, encoding="utf-8")
         xam_ui_temp.replace(XAM_UI_SOURCE)
+
+    # Xeo's Android window adapter retained a resize enum removed by the
+    # current Xenia Window API. Match the pinned upstream three-argument call.
+    if not ANDROID_WINDOW_SOURCE.is_file():
+        fail(f"Android window source is missing: {ANDROID_WINDOW_SOURCE}")
+    android_window_text = ANDROID_WINDOW_SOURCE.read_text(encoding="utf-8")
+    if NEW_WINDOW_RESIZE_CALL not in android_window_text:
+        if android_window_text.count(OLD_WINDOW_RESIZE_CALL) != 1:
+            fail("Expected obsolete Android window resize call exactly once.")
+        android_window_text = android_window_text.replace(
+            OLD_WINDOW_RESIZE_CALL, NEW_WINDOW_RESIZE_CALL, 1
+        )
+        android_window_temp = ANDROID_WINDOW_SOURCE.with_suffix(".cc.tmp")
+        android_window_temp.write_text(android_window_text, encoding="utf-8")
+        android_window_temp.replace(ANDROID_WINDOW_SOURCE)
+    if "WindowResizeAction::kManual" in android_window_text:
+        fail("Obsolete Android WindowResizeAction reference remains.")
 
     # Xeo's XAM metadata patch predates the removal of KernelState::xconfig.
     # Audio uses Xenia's current audio_flag cvar; IPTV remains an explicit stub.
