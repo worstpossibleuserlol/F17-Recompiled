@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
 UPSTREAM="$ROOT/runtime/xeo/xenia-upstream"
-PIN="8e45fedec3bcd03c80544721d2be8cff2bb86d6c"
+PIN="95a5c3ee250f80c3b9d139658649d9ffb6db3eec"
 REMOTE="https://github.com/xenia-canary/xenia-canary.git"
 
 if [[ ! -e "$UPSTREAM/.git" ]]; then
@@ -15,8 +15,14 @@ if [[ ! -e "$UPSTREAM/.git" ]]; then
   git clone --no-checkout "$REMOTE" "$UPSTREAM"
 fi
 
-# Xeo's setup script may have copied Android-specific edits into this checkout.
-# CI owns this workspace; discard only generated working-tree changes before pinning.
+# Xeo Android patches must be built against the exact Xenia gitlink recorded by
+# the pinned Xeo commit. Advancing this revision independently breaks APIs.
+XEO_PIN="$(git -C "$ROOT/runtime/xeo" ls-tree HEAD xenia-upstream | awk '{print $3}')"
+if [[ -z "$XEO_PIN" || "$XEO_PIN" != "$PIN" ]]; then
+  echo "Xenia pin does not match Xeo's recorded gitlink: expected $XEO_PIN, configured $PIN" >&2
+  exit 1
+fi
+
 if git -C "$UPSTREAM" rev-parse --verify HEAD >/dev/null 2>&1; then
   git -C "$UPSTREAM" reset --hard
 fi
