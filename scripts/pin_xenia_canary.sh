@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
 UPSTREAM="$ROOT/runtime/xeo/xenia-upstream"
-PIN="95a5c3ee250f80c3b9d139658649d9ffb6db3eec"
+PIN="67cdaad18d464e744496835d064ff528f34e8b81"
 REMOTE="https://github.com/xenia-canary/xenia-canary.git"
 
 if [[ ! -e "$UPSTREAM/.git" ]]; then
@@ -15,13 +15,15 @@ if [[ ! -e "$UPSTREAM/.git" ]]; then
   git clone --no-checkout "$REMOTE" "$UPSTREAM"
 fi
 
-# Xeo Android patches must be built against the exact Xenia gitlink recorded by
-# the pinned Xeo commit. Advancing this revision independently breaks APIs.
-XEO_PIN="$(git -C "$ROOT/runtime/xeo" ls-tree HEAD xenia-upstream | awk '{print $3}')"
-if [[ -z "$XEO_PIN" || "$XEO_PIN" != "$PIN" ]]; then
-  echo "Xenia pin does not match Xeo's recorded gitlink: expected $XEO_PIN, configured $PIN" >&2
+# Xeo's August 2026 gitlink points to a revision without an ARM64 PPC JIT.
+# Upgrade that known stale pin to the reviewed Xenia Canary ARM64 backend commit.
+XEO_RECORDED_PIN="$(git -C "$ROOT/runtime/xeo" ls-tree HEAD xenia-upstream | awk '{print $3}')"
+EXPECTED_XEO_PIN="95a5c3ee250f80c3b9d139658649d9ffb6db3eec"
+if [[ "$XEO_RECORDED_PIN" != "$EXPECTED_XEO_PIN" ]]; then
+  echo "Unexpected Xeo Xenia gitlink: expected $EXPECTED_XEO_PIN, got $XEO_RECORDED_PIN" >&2
   exit 1
 fi
+echo "Upgrading stale Xeo Xenia gitlink ($XEO_RECORDED_PIN) to ARM64-capable pin $PIN"
 
 if git -C "$UPSTREAM" rev-parse --verify HEAD >/dev/null 2>&1; then
   git -C "$UPSTREAM" reset --hard
