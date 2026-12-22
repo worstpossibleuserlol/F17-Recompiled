@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private static final String REPO = "https://github.com/worstpossibleuserlol/F17-Recompiled";
     private static final int BG = 0xFF12191E, PANEL = 0xFF202A30, WHITE = 0xFFF8F6EE, MUTED = 0xFFAAB4BA;
     private static final int FIFA_YELLOW = 0xFFFFD42A;
-    private static final String VERSION = "1.0.2-alpha";
+    private static final String VERSION = "1.0.3-alpha";
     private SharedPreferences prefs;
     private FrameLayout host;
     private String page = "home", isoName;
@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
         action(content, "LAUNCH FIFA 17", ready ? "Start the verified Xbox 360 game session" : launchBlockedReason(),
                 ready, this::launchGame);
         action(content, isoUri == null ? "IMPORT GAME IMAGE" : "CHANGE GAME IMAGE",
-                isoUri == null ? "Select a FIFA 17 Xbox 360 ISO from any region" : "Saved game: " + isoName + " · replace only when needed", true, this::pickIso);
+                isoUri == null ? "Select a FIFA 17 Xbox 360 ISO from any region" : "Saved image: " + isoName + " · replace only when needed", true, this::pickIso);
         action(content, "GAME LIBRARY", "View imported game and verification status", true, () -> showPage("library"));
         action(content, "DRIVER MANAGER", DriverStore.summary(this), true, () -> showPage("drivers"));
         action(content, "STARTUP & SESSION", "Resume behaviour and safe return-to-menu options", true, () -> showPage("session"));
@@ -625,6 +625,7 @@ public class MainActivity extends Activity {
         row(l,"ISO",isoStatus()+" · "+isoFileSize(),()->info("ISO details",isoStatus()+"\nFile: "+(isoName==null?"None":isoName)+"\nSize: "+isoFileSize()+"\nLast verification: "+isoVerificationTime()));
         row(l,"CONNECTED GAMEPADS",connectedGamepads(),()->info("Connected gamepads",connectedGamepads()));
         row(l,"COPY DIAGNOSTIC REPORT","Copy device and runtime information",this::copyDiagnostics);
+        row(l,"SHARE DIAGNOSTIC REPORT","Send the report through an Android share target",this::shareDiagnostics);
         return scroll(l);
     }
 
@@ -947,7 +948,7 @@ public class MainActivity extends Activity {
                     if(result==RuntimeBridge.Region.FIFA17)
                         info("ISO verified",isoName+"\nFIFA 17 XEX metadata verified (all regions accepted).");
                     else if(result==RuntimeBridge.Region.OTHER)
-                        info("Wrong game or region","F17 requires the FIFA 17 Xbox 360 title ID and region.");
+                        info("FIFA 17 not recognized","The image does not contain the FIFA 17 Xbox 360 title ID.");
                     else
                         info("ISO not verified","The image could not be fully checked. Launch remains disabled.");
                 }
@@ -1004,7 +1005,7 @@ public class MainActivity extends Activity {
         autoLaunchPending = false;
         if(isoUri!=null)try{getContentResolver().releasePersistableUriPermission(isoUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
         isoUri=null;isoName=null;isoAccessValid=false;isoRegion=RuntimeBridge.Region.UNKNOWN;
-        prefs.edit().remove("iso_uri").remove("iso_name").putBoolean("last_session_started",false).apply();
+        prefs.edit().remove("iso_uri").remove("iso_name").remove("iso_verified_at_ms").putBoolean("last_session_started",false).apply();
     }
     private void clearCache() {
         File[] files=getCacheDir().listFiles();
@@ -1051,7 +1052,7 @@ public class MainActivity extends Activity {
         if(isoUri==null) return "Import the FIFA 17 ISO first";
         if(!isoAccessValid) return "ISO access lost · re-import the document";
         RuntimeBridge.Region region=isoRegion;
-        if(region==RuntimeBridge.Region.OTHER) return "Wrong game or region · FIFA 17 required";
+        if(region==RuntimeBridge.Region.OTHER) return "Not recognized as FIFA 17 · title ID mismatch";
         if(region!=RuntimeBridge.Region.FIFA17) return "region not verified";
         if(!RuntimeBridge.isReady(this)) return RuntimeBridge.unavailableReason(this);
         return "Ready";
@@ -1062,7 +1063,7 @@ public class MainActivity extends Activity {
         if(!isoAccessValid)return "ACCESS LOST · RE-IMPORT";
         RuntimeBridge.Region r=isoRegion;
         if(r==RuntimeBridge.Region.FIFA17)return "FIFA 17 VERIFIED · ALL REGIONS";
-        if(r==RuntimeBridge.Region.OTHER)return "WRONG GAME/REGION · FIFA 17 REQUIRED";
+        if(r==RuntimeBridge.Region.OTHER)return "NOT RECOGNIZED AS FIFA 17";
         return "IMPORTED · FIFA 17 CHECK PENDING";
     }
 
@@ -1118,7 +1119,7 @@ public class MainActivity extends Activity {
         return "F17 Recompiled "+VERSION+"\nDevice: "+Build.MANUFACTURER+" "+Build.MODEL
                 +"\nAndroid: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")"
                 +"\nABI: "+abi+"\nVulkan: "+vulkan()+"\nRuntime: "+RuntimeBridge.unavailableReason(this)
-                +"\nISO: "+isoStatus()+"\nGamepads: "+connectedGamepads()
+                +"\nISO: "+isoStatus()+"\nISO file: "+(isoName==null?"None":isoName)+"\nISO size: "+isoFileSize()+"\nLast verification: "+isoVerificationTime()+"\nGamepads: "+connectedGamepads()
                 +"\nGameplay validation: not verified on a physical device.";
     }
     private void copyDiagnostics() {
@@ -1127,6 +1128,15 @@ public class MainActivity extends Activity {
         clipboard.setPrimaryClip(ClipData.newPlainText("F17 diagnostic report", diagnosticReport()));
         Toast.makeText(this,"Diagnostic report copied",Toast.LENGTH_SHORT).show();
     }
+
+    private void shareDiagnostics() {
+        Intent send=new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT,"F17 Recompiled diagnostic report");
+        send.putExtra(Intent.EXTRA_TEXT,diagnosticReport());
+        startActivity(Intent.createChooser(send,"Share F17 diagnostics"));
+    }
+
     private void restoreDefaults() {
         new AlertDialog.Builder(this).setTitle("Restore defaults?")
                 .setMessage("Resets settings only. ISO selection and imported mods remain untouched.")
