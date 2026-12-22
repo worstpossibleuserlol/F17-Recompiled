@@ -187,7 +187,7 @@ public class TouchControllerOverlay extends View {
             editor.putFloat("controlX" + i, mControlOffsetX[i]);
             editor.putFloat("controlY" + i, mControlOffsetY[i]);
         }
-        editor.apply();
+        editor.commit();
     }
 
     public static void resetSavedLayout(final Context context) {
