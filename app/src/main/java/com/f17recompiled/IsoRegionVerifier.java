@@ -13,13 +13,13 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Read-only XDVDFS/XEX check for FIFA 17 Xbox 360 USA.
+ * Read-only XDVDFS/XEX check for FIFA 17 Xbox 360 across supported regions.
  *
- * It verifies the XEX execution-info title ID and NTSC-U security region;
- * file extension and volume label alone are never treated as proof.
+ * It verifies the XEX execution-info title ID. Region flags are deliberately
+ * not restricted, so NTSC-U, PAL/Europe, NTSC-J and region-free images pass.
  */
 public final class IsoRegionVerifier {
-    public enum Region { USA, OTHER, UNKNOWN }
+    public enum Region { FIFA17, OTHER, UNKNOWN }
 
     private static final int SECTOR_SIZE = 2048;
     private static final long[] PARTITION_OFFSETS = {
@@ -35,7 +35,6 @@ public final class IsoRegionVerifier {
     // FIFA 17 Xbox 360 title ID (EA-2548).
     private static final long FIFA17_TITLE_ID = 0x454109F4L;
     private static final long XEX_HEADER_EXECUTION_INFO = 0x00040006L;
-    private static final long XEX_REGION_NTSC_U = 0x000000FFL;
 
     private IsoRegionVerifier() {}
 
@@ -76,7 +75,7 @@ public final class IsoRegionVerifier {
                 Integer result = findDefaultXex(
                         channel, partition, imageLength, rootOffset, rootSize);
                 if (result != null) {
-                    return result == XEX_REGION_NTSC_U ? Region.USA : Region.OTHER;
+                    return result == 1 ? Region.FIFA17 : Region.OTHER;
                 }
             } catch (Exception ignored) {
                 // Try the next common Xbox 360 partition position.
@@ -191,11 +190,9 @@ public final class IsoRegionVerifier {
 
         byte[] executionInfo = read(channel, offset + executionInfoOffset, 0x18);
         long titleId = u32be(executionInfo, 0x0C);
-        long region = u32be(read(channel, offset + securityOffset + 0x178, 4), 0);
-
-        // Return a non-USA result for a different title or a different region.
-        if (titleId != FIFA17_TITLE_ID) return 0;
-        return (int) region;
+        // The title ID identifies FIFA 17; the XEX region mask is intentionally
+        // not used as an allow-list. This accepts PAL/Europe and other regions.
+        return titleId == FIFA17_TITLE_ID ? 1 : 0;
     }
 
     private static byte[] read(FileChannel channel, long offset, int count) throws Exception {
