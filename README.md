@@ -19,7 +19,8 @@ Performance Profiles apply presets only to the settings passed through RuntimeBr
 See [docs/UI_AND_FEATURES.md](docs/UI_AND_FEATURES.md) for the runtime capability matrix. Frame generation and save states are unavailable; imported mods can be selected but are not mounted by Xenia.
 
 ## Game import and launch
-- Android document picker with persistent read permission; the original ISO is opened read-only and is not copied.
+- Android document picker with persistent read permission; `.iso` and `.xiso` images are accepted, opened read-only and not copied.
+- Manual re-verification from Storage, with file-size and last-verification details surfaced in diagnostics.
 - Launch gate checks the Xbox 360 XDVDFS/XEX metadata for FIFA 17 title ID `0x454109F4` without restricting the XEX region mask (NTSC-U, PAL/Europe, NTSC-J and region-free images).
 - Launch also checks for ARM64, Vulkan 1.0 and the packaged native runtime.
 - The metadata check does not prove that a dump is complete or authentic.
