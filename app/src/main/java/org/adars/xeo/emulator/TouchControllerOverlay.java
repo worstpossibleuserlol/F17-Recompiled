@@ -66,6 +66,7 @@ public class TouchControllerOverlay extends View {
     private boolean mEditMode = false;
     private int mSelectedControl = -1;
     private float mDragLastX, mDragLastY;
+    private int mEditPointerId = -1;
     private boolean mEditGestureMoved;
     private long mLastGuideTapTime;
 
@@ -170,7 +171,7 @@ public class TouchControllerOverlay extends View {
             editor.putFloat("controlX" + i, mControlOffsetX[i]);
             editor.putFloat("controlY" + i, mControlOffsetY[i]);
         }
-        editor.apply();
+        editor.commit();
     }
 
     public void setOnControllerInputListener(final OnControllerInputListener listener) {
@@ -190,9 +191,14 @@ public class TouchControllerOverlay extends View {
     }
 
     public void toggleEditMode() {
-        mEditMode = !mEditMode;
-        if (!mEditMode) {
+        if (mEditMode) {
+            mEditMode = false;
+            mSelectedControl = -1;
+            mEditPointerId = -1;
             saveLayoutSettings();
+        } else {
+            resetInputState();
+            mEditMode = true;
         }
         invalidate();
     }
@@ -235,8 +241,8 @@ public class TouchControllerOverlay extends View {
 
     private void drawLeftGroup(final Canvas canvas, final float cx, final float cy, final float baseRadius) {
         // --- Left Joystick ---
-        final float stickX = cx + mControlOffsetX[C_LSTICK] * getWidth();
-        final float stickY = cy + mControlOffsetY[C_LSTICK] * getHeight();
+        final float stickX = controlX(C_LSTICK, getWidth());
+        final float stickY = controlY(C_LSTICK, getHeight());
         mPaint.setStyle(Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
         canvas.drawCircle(stickX, stickY, baseRadius, mPaint);
@@ -245,9 +251,8 @@ public class TouchControllerOverlay extends View {
         canvas.drawCircle(stickX + mLeftStickTrackX, stickY - mLeftStickTrackY, baseRadius * 0.4f, mPaint);
 
         // --- D-Pad ---
-        final float dpadOffset = baseRadius * 1.8f;
-        final float dcx = cx + mControlOffsetX[C_DPAD] * getWidth();
-        final float dcy = cy + dpadOffset + mControlOffsetY[C_DPAD] * getHeight();
+        final float dcx = controlX(C_DPAD, getWidth());
+        final float dcy = controlY(C_DPAD, getHeight());
         final float dpadRadius = baseRadius * 0.8f;
 
         mPaint.setStyle(Paint.Style.STROKE);
@@ -277,9 +282,8 @@ public class TouchControllerOverlay extends View {
 
     private void drawRightGroup(final Canvas canvas, final float cx, final float cy, final float baseRadius) {
         // --- Right Joystick ---
-        final float rightStickOffset = baseRadius * 2.2f;
-        final float rcx = cx - rightStickOffset + mControlOffsetX[C_RSTICK] * getWidth();
-        final float rcy = cy + mControlOffsetY[C_RSTICK] * getHeight();
+        final float rcx = controlX(C_RSTICK, getWidth());
+        final float rcy = controlY(C_RSTICK, getHeight());
 
         mPaint.setStyle(Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
@@ -293,17 +297,17 @@ public class TouchControllerOverlay extends View {
         final float gap = baseRadius * 0.8f;
 
         // Button positions
-        final float ax = cx + mControlOffsetX[C_A] * getWidth();
-        final float ay = cy + gap + mControlOffsetY[C_A] * getHeight();
+        final float ax = controlX(C_A, getWidth());
+        final float ay = controlY(C_A, getHeight());
 
-        final float bx = cx + gap + mControlOffsetX[C_B] * getWidth();
-        final float by = cy + mControlOffsetY[C_B] * getHeight();
+        final float bx = controlX(C_B, getWidth());
+        final float by = controlY(C_B, getHeight());
 
-        final float xx = cx - gap + mControlOffsetX[C_X] * getWidth();
-        final float xy = cy + mControlOffsetY[C_X] * getHeight();
+        final float xx = controlX(C_X, getWidth());
+        final float xy = controlY(C_X, getHeight());
 
-        final float yx = cx + mControlOffsetX[C_Y] * getWidth();
-        final float yy = cy - gap + mControlOffsetY[C_Y] * getHeight();
+        final float yx = controlX(C_Y, getWidth());
+        final float yy = controlY(C_Y, getHeight());
 
         // A Button
         mPaint.setStyle((mButtonsState & A) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
@@ -343,9 +347,11 @@ public class TouchControllerOverlay extends View {
     private void drawMiddleGroup(final Canvas canvas, final float cx, final float cy, final float baseWidth) {
         final float height = 80f * mMiddleGroupScale;
         final float buttonRadius = height * 0.4f;
-        final float gx = cx + mControlOffsetX[C_GUIDE] * getWidth(), gy = cy + mControlOffsetY[C_GUIDE] * getHeight();
-        final float backX = cx - baseWidth * 0.25f + mControlOffsetX[C_BACK] * getWidth(), backY = cy + mControlOffsetY[C_BACK] * getHeight();
-        final float startX = cx + baseWidth * 0.25f + mControlOffsetX[C_START] * getWidth(), startY = cy + mControlOffsetY[C_START] * getHeight();
+        final float bumperW = baseWidth * 0.45f;
+        final float bumperH = height * 0.8f;
+        final float gx = controlX(C_GUIDE, getWidth()), gy = controlY(C_GUIDE, getHeight());
+        final float backX = controlX(C_BACK, getWidth()), backY = controlY(C_BACK, getHeight());
+        final float startX = controlX(C_START, getWidth()), startY = controlY(C_START, getHeight());
 
         // Guide Button (center)
         mPaint.setStyle((mButtonsState & GUIDE) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
@@ -373,17 +379,15 @@ public class TouchControllerOverlay extends View {
         setPaintColor(Color.WHITE);
         canvas.drawText(">", startX, startY + buttonRadius * 0.35f, mPaint);
 
-        // Left Bumper / Trigger
-        final float bumperW = baseWidth * 0.45f;
-        final float bumperH = height * 0.8f;
-        final float leftBumperX = cx - baseWidth * 0.5f + mControlOffsetX[C_LB] * getWidth();
-        final float rightBumperX = cx + baseWidth * 0.5f - bumperW + mControlOffsetX[C_RB] * getWidth();
-        final float leftBumperY = cy + height + mControlOffsetY[C_LB] * getHeight();
-        final float rightBumperY = cy + height + mControlOffsetY[C_RB] * getHeight();
-        final float leftTriggerY = cy + height * 2.1f + mControlOffsetY[C_LT] * getHeight();
-        final float rightTriggerY = cy + height * 2.1f + mControlOffsetY[C_RT] * getHeight();
-        final float leftTriggerX = leftBumperX + (mControlOffsetX[C_LT] - mControlOffsetX[C_LB]) * getWidth();
-        final float rightTriggerX = rightBumperX + (mControlOffsetX[C_RT] - mControlOffsetX[C_RB]) * getWidth();
+        // The saved center point is shared by both the drawing and hitbox.
+        final float leftBumperX = controlX(C_LB, getWidth()) - bumperW * 0.5f;
+        final float rightBumperX = controlX(C_RB, getWidth()) - bumperW * 0.5f;
+        final float leftBumperY = controlY(C_LB, getHeight()) - bumperH * 0.5f;
+        final float rightBumperY = controlY(C_RB, getHeight()) - bumperH * 0.5f;
+        final float leftTriggerX = controlX(C_LT, getWidth()) - bumperW * 0.5f;
+        final float rightTriggerX = controlX(C_RT, getWidth()) - bumperW * 0.5f;
+        final float leftTriggerY = controlY(C_LT, getHeight()) - bumperH * 0.5f;
+        final float rightTriggerY = controlY(C_RT, getHeight()) - bumperH * 0.5f;
 
         // Draw Bumpers
         mPaint.setStyle((mButtonsState & LEFT_SHOULDER) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
