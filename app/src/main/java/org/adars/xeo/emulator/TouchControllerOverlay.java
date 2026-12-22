@@ -235,17 +235,19 @@ public class TouchControllerOverlay extends View {
 
     private void drawLeftGroup(final Canvas canvas, final float cx, final float cy, final float baseRadius) {
         // --- Left Joystick ---
+        final float stickX = cx + mControlOffsetX[C_LSTICK] * getWidth();
+        final float stickY = cy + mControlOffsetY[C_LSTICK] * getHeight();
         mPaint.setStyle(Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
-        canvas.drawCircle(cx, cy, baseRadius, mPaint);
+        canvas.drawCircle(stickX, stickY, baseRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         setPaintColor(Color.argb(100, 255, 255, 255));
-        canvas.drawCircle(cx + mLeftStickTrackX, cy - mLeftStickTrackY, baseRadius * 0.4f, mPaint);
+        canvas.drawCircle(stickX + mLeftStickTrackX, stickY - mLeftStickTrackY, baseRadius * 0.4f, mPaint);
 
         // --- D-Pad ---
         final float dpadOffset = baseRadius * 1.8f;
-        final float dcx = cx;
-        final float dcy = cy + dpadOffset;
+        final float dcx = cx + mControlOffsetX[C_DPAD] * getWidth();
+        final float dcy = cy + dpadOffset + mControlOffsetY[C_DPAD] * getHeight();
         final float dpadRadius = baseRadius * 0.8f;
 
         mPaint.setStyle(Paint.Style.STROKE);
@@ -276,8 +278,8 @@ public class TouchControllerOverlay extends View {
     private void drawRightGroup(final Canvas canvas, final float cx, final float cy, final float baseRadius) {
         // --- Right Joystick ---
         final float rightStickOffset = baseRadius * 2.2f;
-        final float rcx = cx - rightStickOffset;
-        final float rcy = cy;
+        final float rcx = cx - rightStickOffset + mControlOffsetX[C_RSTICK] * getWidth();
+        final float rcy = cy + mControlOffsetY[C_RSTICK] * getHeight();
 
         mPaint.setStyle(Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
@@ -291,17 +293,17 @@ public class TouchControllerOverlay extends View {
         final float gap = baseRadius * 0.8f;
 
         // Button positions
-        final float ax = cx;
-        final float ay = cy + gap;
+        final float ax = cx + mControlOffsetX[C_A] * getWidth();
+        final float ay = cy + gap + mControlOffsetY[C_A] * getHeight();
 
-        final float bx = cx + gap;
-        final float by = cy;
+        final float bx = cx + gap + mControlOffsetX[C_B] * getWidth();
+        final float by = cy + mControlOffsetY[C_B] * getHeight();
 
-        final float xx = cx - gap;
-        final float xy = cy;
+        final float xx = cx - gap + mControlOffsetX[C_X] * getWidth();
+        final float xy = cy + mControlOffsetY[C_X] * getHeight();
 
-        final float yx = cx;
-        final float yy = cy - gap;
+        final float yx = cx + mControlOffsetX[C_Y] * getWidth();
+        final float yy = cy - gap + mControlOffsetY[C_Y] * getHeight();
 
         // A Button
         mPaint.setStyle((mButtonsState & A) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
@@ -341,88 +343,90 @@ public class TouchControllerOverlay extends View {
     private void drawMiddleGroup(final Canvas canvas, final float cx, final float cy, final float baseWidth) {
         final float height = 80f * mMiddleGroupScale;
         final float buttonRadius = height * 0.4f;
+        final float gx = cx + mControlOffsetX[C_GUIDE] * getWidth(), gy = cy + mControlOffsetY[C_GUIDE] * getHeight();
+        final float backX = cx - baseWidth * 0.25f + mControlOffsetX[C_BACK] * getWidth(), backY = cy + mControlOffsetY[C_BACK] * getHeight();
+        final float startX = cx + baseWidth * 0.25f + mControlOffsetX[C_START] * getWidth(), startY = cy + mControlOffsetY[C_START] * getHeight();
 
         // Guide Button (center)
         mPaint.setStyle((mButtonsState & GUIDE) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.LTGRAY);
-        canvas.drawCircle(cx, cy, buttonRadius * 1.3f, mPaint);
+        canvas.drawCircle(gx, gy, buttonRadius * 1.3f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         setPaintColor(Color.WHITE);
         mPaint.setTextSize(buttonRadius * 0.8f);
         mPaint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText("X", cx, cy + buttonRadius * 0.3f, mPaint);
+        canvas.drawText("X", gx, gy + buttonRadius * 0.3f, mPaint);
 
         // Back Button (left of guide)
         mPaint.setStyle((mButtonsState & BACK) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.GRAY);
-        canvas.drawCircle(cx - baseWidth * 0.25f, cy, buttonRadius, mPaint);
+        canvas.drawCircle(backX, backY, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         setPaintColor(Color.WHITE);
-        canvas.drawText("<", cx - baseWidth * 0.25f, cy + buttonRadius * 0.35f, mPaint);
+        canvas.drawText("<", backX, backY + buttonRadius * 0.35f, mPaint);
 
         // Start Button (right of guide)
         mPaint.setStyle((mButtonsState & START) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.GRAY);
-        canvas.drawCircle(cx + baseWidth * 0.25f, cy, buttonRadius, mPaint);
+        canvas.drawCircle(startX, startY, buttonRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
         setPaintColor(Color.WHITE);
-        canvas.drawText(">", cx + baseWidth * 0.25f, cy + buttonRadius * 0.35f, mPaint);
+        canvas.drawText(">", startX, startY + buttonRadius * 0.35f, mPaint);
 
         // Left Bumper / Trigger
         final float bumperW = baseWidth * 0.45f;
         final float bumperH = height * 0.8f;
-        final float leftBumperX = cx - baseWidth * 0.5f;
-        final float rightBumperX = cx + baseWidth * 0.5f - bumperW;
+        final float leftBumperX = cx - baseWidth * 0.5f + mControlOffsetX[C_LB] * getWidth();
+        final float rightBumperX = cx + baseWidth * 0.5f - bumperW + mControlOffsetX[C_RB] * getWidth();
+        final float leftBumperY = cy + height + mControlOffsetY[C_LB] * getHeight();
+        final float rightBumperY = cy + height + mControlOffsetY[C_RB] * getHeight();
+        final float leftTriggerY = cy + height * 2.1f + mControlOffsetY[C_LT] * getHeight();
+        final float rightTriggerY = cy + height * 2.1f + mControlOffsetY[C_RT] * getHeight();
+        final float leftTriggerX = leftBumperX + (mControlOffsetX[C_LT] - mControlOffsetX[C_LB]) * getWidth();
+        final float rightTriggerX = rightBumperX + (mControlOffsetX[C_RT] - mControlOffsetX[C_RB]) * getWidth();
 
         // Draw Bumpers
         mPaint.setStyle((mButtonsState & LEFT_SHOULDER) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
-        canvas.drawRoundRect(new RectF(leftBumperX, cy + height, leftBumperX + bumperW, cy + height + bumperH), 10f, 10f, mPaint);
+        canvas.drawRoundRect(new RectF(leftBumperX, leftBumperY, leftBumperX + bumperW, leftBumperY + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        canvas.drawText("LB", leftBumperX + bumperW * 0.5f, cy + height + bumperH * 0.65f, mPaint);
+        canvas.drawText("LB", leftBumperX + bumperW * 0.5f, leftBumperY + bumperH * 0.65f, mPaint);
 
         mPaint.setStyle((mButtonsState & RIGHT_SHOULDER) != 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
-        canvas.drawRoundRect(new RectF(rightBumperX, cy + height, rightBumperX + bumperW, cy + height + bumperH), 10f, 10f, mPaint);
+        canvas.drawRoundRect(new RectF(rightBumperX, rightBumperY, rightBumperX + bumperW, rightBumperY + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        canvas.drawText("RB", rightBumperX + bumperW * 0.5f, cy + height + bumperH * 0.65f, mPaint);
+        canvas.drawText("RB", rightBumperX + bumperW * 0.5f, rightBumperY + bumperH * 0.65f, mPaint);
 
         // Draw Triggers (Analog LT / RT)
         mPaint.setStyle(mLeftTrigger > 5 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
-        canvas.drawRoundRect(new RectF(leftBumperX, cy + height * 2.1f, leftBumperX + bumperW, cy + height * 2.1f + bumperH), 10f, 10f, mPaint);
+        canvas.drawRoundRect(new RectF(leftTriggerX, leftTriggerY, leftTriggerX + bumperW, leftTriggerY + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        canvas.drawText("LT", leftBumperX + bumperW * 0.5f, cy + height * 2.1f + bumperH * 0.65f, mPaint);
+        canvas.drawText("LT", leftTriggerX + bumperW * 0.5f, leftTriggerY + bumperH * 0.65f, mPaint);
 
         mPaint.setStyle(mRightTrigger > 5 ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
         setPaintColor(Color.WHITE);
-        canvas.drawRoundRect(new RectF(rightBumperX, cy + height * 2.1f, rightBumperX + bumperW, cy + height * 2.1f + bumperH), 10f, 10f, mPaint);
+        canvas.drawRoundRect(new RectF(rightTriggerX, rightTriggerY, rightTriggerX + bumperW, rightTriggerY + bumperH), 10f, 10f, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        canvas.drawText("RT", rightBumperX + bumperW * 0.5f, cy + height * 2.1f + bumperH * 0.65f, mPaint);
+        canvas.drawText("RT", rightTriggerX + bumperW * 0.5f, rightTriggerY + bumperH * 0.65f, mPaint);
     }
 
     private void drawEditModeIndicators(final Canvas canvas, final int w, final int h,
                                          final float lcx, final float lcy, final float lrad,
                                          final float rcx, final float rcy, final float rrad,
                                          final float mcx, final float mcy, final float mwd) {
-        mPaint.setStyle(Paint.Style.STROKE);
-        setPaintColor(Color.RED);
-        mPaint.setStrokeWidth(4f);
-
-        // Boundary Left Group
-        canvas.drawRect(lcx - lrad * 1.5f, lcy - lrad * 1.5f, lcx + lrad * 1.5f, lcy + lrad * 3.5f, mPaint);
-
-        // Boundary Right Group
-        canvas.drawRect(rcx - rrad * 3.2f, rcy - rrad * 1.5f, rcx + rrad * 1.5f, rcy + rrad * 1.5f, mPaint);
-
-        // Boundary Middle Group
-        canvas.drawRect(mcx - mwd * 0.6f, mcy - 50f, mcx + mwd * 0.6f, mcy + 300f, mPaint);
-
-        mPaint.setStyle(Paint.Style.FILL);
-        setPaintColor(Color.RED);
-        mPaint.setTextSize(30f);
-        canvas.drawText("DRAG GROUPS TO POSITION - DOUBLE TAP GUIDE BUTTON TO EXIT EDIT MODE", w * 0.5f, h - 50f, mPaint);
-        mPaint.setStrokeWidth(3f);
+        if(mSelectedControl>=0){
+            mPaint.setStyle(Paint.Style.STROKE);setPaintColor(Color.RED);mPaint.setStrokeWidth(5f);
+            canvas.drawCircle(controlX(mSelectedControl,w),controlY(mSelectedControl,h),controlRadius(mSelectedControl)*1.4f,mPaint);
+        }
+        mPaint.setStyle(Paint.Style.FILL);setPaintColor(Color.DKGRAY);
+        RectF done=new RectF(w-150f,24f,w-24f,78f);canvas.drawRoundRect(done,12f,12f,mPaint);
+        mPaint.setStyle(Paint.Style.STROKE);setPaintColor(Color.RED);canvas.drawRoundRect(done,12f,12f,mPaint);
+        mPaint.setStyle(Paint.Style.FILL);setPaintColor(Color.WHITE);mPaint.setTextAlign(Paint.Align.CENTER);mPaint.setTextSize(25f);
+        canvas.drawText("DONE",done.centerX(),done.centerY()+9f,mPaint);
+        mPaint.setTextAlign(Paint.Align.LEFT);mPaint.setTextSize(23f);
+        canvas.drawText("DRAG EACH CONTROL TO MOVE",24f,h-28f,mPaint);mPaint.setStrokeWidth(3f);
     }
 
     @Override
@@ -674,72 +678,22 @@ public class TouchControllerOverlay extends View {
     }
 
     private void handleEditModeTouch(final MotionEvent event, final int action, final int w, final int h) {
-        final float tx = event.getX();
-        final float ty = event.getY();
-
-        if (action == MotionEvent.ACTION_DOWN) {
-            // Find selected group
-            final float distToLeft = (float) Math.hypot(tx - mLeftGroupX * w, ty - mLeftGroupY * h);
-            final float distToRight = (float) Math.hypot(tx - mRightGroupX * w, ty - mRightGroupY * h);
-            final float distToMiddle = (float) Math.hypot(tx - mMiddleGroupX * w, ty - mMiddleGroupY * h);
-
-            if (distToLeft < 200f) {
-                mSelectedControl = 0;
-            } else if (distToRight < 250f) {
-                mSelectedControl = 1;
-            } else if (distToMiddle < 300f) {
-                mSelectedControl = 2;
-            } else {
-                mSelectedControl = -1;
-            }
-
-            mDragLastX = tx;
-            mDragLastY = ty;
-            mEditGestureMoved = false;
-        } else if (action == MotionEvent.ACTION_MOVE && mSelectedControl != -1) {
-            final float dx = tx - mDragLastX;
-            final float dy = ty - mDragLastY;
-            if (Math.abs(dx) > 0.5f || Math.abs(dy) > 0.5f || event.getPointerCount() > 1) {
-                mEditGestureMoved = true;
-            }
-
-            if (event.getPointerCount() == 1) {
-                if (mSelectedControl == 0) {
-                    mLeftGroupX = Math.max(0.05f, Math.min(0.95f, mLeftGroupX + dx / w));
-                    mLeftGroupY = Math.max(0.05f, Math.min(0.95f, mLeftGroupY + dy / h));
-                } else if (mSelectedControl == 1) {
-                    mRightGroupX = Math.max(0.05f, Math.min(0.95f, mRightGroupX + dx / w));
-                    mRightGroupY = Math.max(0.05f, Math.min(0.95f, mRightGroupY + dy / h));
-                } else if (mSelectedControl == 2) {
-                    mMiddleGroupX = Math.max(0.05f, Math.min(0.95f, mMiddleGroupX + dx / w));
-                    mMiddleGroupY = Math.max(0.05f, Math.min(0.95f, mMiddleGroupY + dy / h));
-                }
-            } else if (event.getPointerCount() == 2) {
-                final float scaleDiff = dy / h * 2.0f;
-                if (mSelectedControl == 0) {
-                    mLeftGroupScale = Math.max(0.5f, Math.min(2.0f, mLeftGroupScale + scaleDiff));
-                } else if (mSelectedControl == 1) {
-                    mRightGroupScale = Math.max(0.5f, Math.min(2.0f, mRightGroupScale + scaleDiff));
-                } else if (mSelectedControl == 2) {
-                    mMiddleGroupScale = Math.max(0.5f, Math.min(2.0f, mMiddleGroupScale + scaleDiff));
-                }
-            }
-
-            mDragLastX = tx;
-            mDragLastY = ty;
-            invalidate();
-        } else if (action == MotionEvent.ACTION_UP) {
-            final float midCenterX = mMiddleGroupX * w;
-            final float midCenterY = mMiddleGroupY * h;
-            final float height = 80f * mMiddleGroupScale;
-            final float buttonRadius = height * 0.4f;
-            if (mSelectedControl == 2 && !mEditGestureMoved
-                    && Math.hypot(tx - midCenterX, ty - midCenterY) <= buttonRadius * 1.5f) {
-                mEditMode = false;
-                saveLayoutSettings();
-            }
-            mSelectedControl = -1;
-            invalidate();
+        final float tx=event.getX(),ty=event.getY();
+        final boolean done=tx>=w-150f&&tx<=w-24f&&ty>=24f&&ty<=78f;
+        if(action==MotionEvent.ACTION_DOWN){
+            mSelectedControl=done?-2:findControl(tx,ty,w,h);mDragLastX=tx;mDragLastY=ty;
+        }else if(action==MotionEvent.ACTION_MOVE&&mSelectedControl>=0&&event.getPointerCount()==1){
+            float radius=controlRadius(mSelectedControl);
+            float nx=Math.max(radius,Math.min(w-radius,controlX(mSelectedControl,w)+tx-mDragLastX));
+            float ny=Math.max(radius,Math.min(h-radius,controlY(mSelectedControl,h)+ty-mDragLastY));
+            mControlOffsetX[mSelectedControl]=(nx-baseControlX(mSelectedControl,w))/w;
+            mControlOffsetY[mSelectedControl]=(ny-baseControlY(mSelectedControl,h))/h;
+            mDragLastX=tx;mDragLastY=ty;invalidate();
+        }else if(action==MotionEvent.ACTION_UP){
+            if(mSelectedControl==-2){mEditMode=false;saveLayoutSettings();}
+            else if(mSelectedControl>=0)saveLayoutSettings();
+            mSelectedControl=-1;invalidate();
         }
     }
+
 }
