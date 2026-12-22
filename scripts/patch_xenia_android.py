@@ -26,6 +26,25 @@ NEW_FILTER = 'list(FILTER XE_BASE_SRCS EXCLUDE REGEX "test|_demo|debugging_mac|c
 PLATFORM_ANCHOR = "set(XE_BASE_PLATFORM_SRCS\n"
 PLATFORM_LINE = "  " + "$" + "{XE_SRC}/xenia/base/console_window_android.cc\n"
 
+OLD_PATCHER_BLOCK = """set(XE_PATCHER_SRCS
+  ${XE_SRC}/xenia/patcher/patch_db.cc
+  ${XE_SRC}/xenia/patcher/patcher.cc
+  ${XE_SRC}/xenia/patcher/plugin_loader.cc
+)"""
+NEW_PATCHER_BLOCK = """# The pinned upstream Xenia revision does not ship optional game-patcher sources.
+# Enable them only when the complete source set is supplied by a compatible fork.
+if(EXISTS "${XE_SRC}/xenia/patcher/patch_db.cc" AND
+   EXISTS "${XE_SRC}/xenia/patcher/patcher.cc" AND
+   EXISTS "${XE_SRC}/xenia/patcher/plugin_loader.cc")
+  set(XE_PATCHER_SRCS
+    ${XE_SRC}/xenia/patcher/patch_db.cc
+    ${XE_SRC}/xenia/patcher/patcher.cc
+    ${XE_SRC}/xenia/patcher/plugin_loader.cc
+  )
+else()
+  set(XE_PATCHER_SRCS)
+  message(STATUS "Optional Xenia game-patcher sources unavailable; disabling that component.")
+endif()"""
 
 
 def fail(message: str) -> None:
@@ -53,6 +72,12 @@ def main() -> None:
 
     cmake_text = CMAKE.read_text(encoding="utf-8")
     changed = False
+
+    if NEW_PATCHER_BLOCK not in cmake_text:
+        if cmake_text.count(OLD_PATCHER_BLOCK) != 1:
+            fail("Expected optional Xenia patcher source block not found exactly once.")
+        cmake_text = cmake_text.replace(OLD_PATCHER_BLOCK, NEW_PATCHER_BLOCK, 1)
+        changed = True
     if NEW_FILTER not in cmake_text:
         if cmake_text.count(OLD_FILTER) != 1:
             fail("Expected source-filter anchor not found exactly once; upstream CMake changed.")
