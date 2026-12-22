@@ -32,10 +32,11 @@ The read-only inspector checks common raw XISO/XGD1/XGD2/XGD3 partition offsets,
 
 Launch is permitted only for FIFA 17 Xbox 360 title ID `0x454109F4` and NTSC-U region `0x000000FF`. Other titles/regions are rejected; missing or malformed metadata stays unknown and cannot launch. This checks declared metadata, not cryptographic authenticity or completeness of the dump.
 
-## Current integration limits
+## 1.0.0-alpha integration limits
 - The source and JNI boundary are integrated. The build now targets the ARM64 A64 PPC JIT and includes the Android HID driver; CI must still complete a native build, tests, lint and ARM64 package verification before an APK artifact is considered ready.
 - A successful native compile does not prove FIFA 17 boots. FIFA 17 USA has not been tested on a physical device.
-- FPS, VSync, resolution and other saved preferences are not yet mapped to confirmed Xenia cvars. They remain saved UI preferences rather than runtime-effective toggles.
+- Internal resolution is passed as `internal_display_resolution`; VSync is passed as the `vsync` boolean; the 30/60 FPS selection is passed as `framerate_limit`. These are configuration-wired but still require physical-device/gameplay testing to confirm effective frame pacing. The aspect-ratio preference is still UI-only.
+- The Keep Screen Awake option is applied as an Android window flag. Audio, live FPS overlay, CPU worker tuning, shader-cache controls, native driver replacement, save-state management and F17 save backups are not implemented.
 - Imported mods are kept in private app storage with selected-state management. Xenia mod mounting/load order is not connected yet.
 - Physical-device testing remains required for ISO access, GPU initialization, gameplay, controls, exit, save behaviour and crash recovery.
 
