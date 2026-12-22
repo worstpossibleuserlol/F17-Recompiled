@@ -51,7 +51,8 @@ jobs:
       - name: Prepare pinned Xeo / Xenia sources
         run: |
           test -f runtime/xeo/app/src/main/cpp/CMakeLists.txt
-          # Keep Xenia on the exact gitlink expected by Xeo's Android patches.
+          # Xeo's recorded Xenia gitlink predates its Android CMake files and
+          # has no ARM64 PPC JIT. pin_xenia_canary.sh upgrades that known gitlink.
           git -C runtime/xeo submodule update --init --depth 1 xenia-upstream
           bash scripts/pin_xenia_canary.sh
           python3 scripts/patch_xeo_setup.py
@@ -61,8 +62,16 @@ jobs:
           test -d runtime/xeo/src
           cd runtime/xeo
           export VULKAN_SDK=/usr
-          test -f xenia-upstream/xenia-build
-          python3 xenia-upstream/xenia-build buildshaders --target spirv
+          test -d xenia-upstream/src/xenia/cpu/backend/a64
+          if [[ -f xenia-upstream/xenia-build.py ]]; then
+            XENIA_BUILD_TOOL="xenia-build.py"
+          elif [[ -f xenia-upstream/xenia-build ]]; then
+            XENIA_BUILD_TOOL="xenia-build"
+          else
+            echo "Pinned Xenia source has no supported shader build entry point." >&2
+            exit 1
+          fi
+          python3 "xenia-upstream/$XENIA_BUILD_TOOL" buildshaders --target spirv
       - name: Build debug APK with native runtime
         run: |
           export CMAKE_BUILD_PARALLEL_LEVEL=2
