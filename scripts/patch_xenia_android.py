@@ -46,6 +46,88 @@ else()
   message(STATUS "Optional Xenia game-patcher sources unavailable; disabling that component.")
 endif()"""
 
+APP_MAIN = XENIA / "src" / "xenia" / "app" / "xenia_main.cc"
+
+OLD_APP_BLOCK = """set(XE_APP_SRCS
+  ${XE_SRC}/xenia/app/xenia_main.cc
+  ${XE_SRC}/xenia/app/emulator_window.cc
+  ${XE_SRC}/xenia/app/discord/discord_presence.cc
+  ${XE_SRC}/xenia/app/console_settings_dialog.cc
+  ${XE_SRC}/xenia/app/profile_dialogs.cc
+)"""
+NEW_APP_BLOCK = """set(XE_APP_SRCS
+  ${XE_SRC}/xenia/app/xenia_main.cc
+  ${XE_SRC}/xenia/app/emulator_window.cc
+  ${XE_SRC}/xenia/app/discord/discord_presence.cc
+)
+foreach(_optional_app_src
+    "${XE_SRC}/xenia/app/console_settings_dialog.cc"
+    "${XE_SRC}/xenia/app/profile_dialogs.cc")
+  if(EXISTS "${_optional_app_src}")
+    list(APPEND XE_APP_SRCS "${_optional_app_src}")
+  else()
+    message(STATUS "Optional Xenia app source unavailable: ${_optional_app_src}")
+  endif()
+endforeach()"""
+
+OLD_HID_INCLUDE = """#include "xenia/hid/nop/nop_hid.h"
+#if !XE_PLATFORM_ANDROID
+#include "xenia/hid/sdl/sdl_hid.h"
+#endif  // !XE_PLATFORM_ANDROID"""
+NEW_HID_INCLUDE = """#include "xenia/hid/nop/nop_hid.h"
+#if XE_PLATFORM_ANDROID
+#include "xenia/hid/android_input_driver.h"
+#endif  // XE_PLATFORM_ANDROID
+#if !XE_PLATFORM_ANDROID
+#include "xenia/hid/sdl/sdl_hid.h"
+#endif  // !XE_PLATFORM_ANDROID"""
+
+OLD_HID_OPTIONS = """#if XE_PLATFORM_WIN32
+#define APU_OPTIONS "[any, nop, sdl, xaudio2]"
+#define GPU_OPTIONS "[any, d3d12, vulkan, null]"
+#define HID_OPTIONS "[any, nop, sdl, winkey, xinput]"
+#elif XE_PLATFORM_LINUX
+#define APU_OPTIONS "[any, alsa, nop, sdl]"
+#define GPU_OPTIONS "[any, vulkan, null]"
+#define HID_OPTIONS "[any, nop, sdl]"
+#else
+#define APU_OPTIONS "[any, nop, sdl]"
+#define GPU_OPTIONS "[any, vulkan, null]"
+#define HID_OPTIONS "[any, nop, sdl]"
+#endif"""
+NEW_HID_OPTIONS = """#if XE_PLATFORM_WIN32
+#define APU_OPTIONS "[any, nop, sdl, xaudio2]"
+#define GPU_OPTIONS "[any, d3d12, vulkan, null]"
+#define HID_OPTIONS "[any, nop, sdl, winkey, xinput]"
+#elif XE_PLATFORM_ANDROID
+#define APU_OPTIONS "[any, nop]"
+#define GPU_OPTIONS "[any, vulkan, null]"
+#define HID_OPTIONS "[any, android, nop]"
+#elif XE_PLATFORM_LINUX
+#define APU_OPTIONS "[any, alsa, nop, sdl]"
+#define GPU_OPTIONS "[any, vulkan, null]"
+#define HID_OPTIONS "[any, nop, sdl]"
+#else
+#define APU_OPTIONS "[any, nop, sdl]"
+#define GPU_OPTIONS "[any, vulkan, null]"
+#define HID_OPTIONS "[any, nop, sdl]"
+#endif"""
+
+OLD_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
+#if !XE_PLATFORM_ANDROID
+    factory.Add("sdl", xe::hid::sdl::Create);
+#endif  // !XE_PLATFORM_ANDROID"""
+NEW_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
+#if XE_PLATFORM_ANDROID
+    factory.Add("android", [](ui::Window* window, size_t window_z_order)
+                    -> std::unique_ptr<hid::InputDriver> {
+      return std::make_unique<xe::hid::AndroidInputDriver>(window, window_z_order);
+    });
+#endif  // XE_PLATFORM_ANDROID
+#if !XE_PLATFORM_ANDROID
+    factory.Add("sdl", xe::hid::sdl::Create);
+#endif  // !XE_PLATFORM_ANDROID"""
+
 
 def fail(message: str) -> None:
     print(f"Android compatibility patch: ERROR: {message}", file=sys.stderr)
@@ -55,6 +137,8 @@ def fail(message: str) -> None:
 def main() -> None:
     if not CMAKE.is_file() or not (XENIA / "src").is_dir():
         fail("Xeo/Xenia sources are missing. Run runtime/xeo/setup.sh first.")
+    if not APP_MAIN.is_file():
+        fail(f"Xeo Android app entry point is missing: {APP_MAIN}")
     if not PATCH_SOURCE.is_file():
         fail(f"Owned patch source is missing: {PATCH_SOURCE}")
 
@@ -78,6 +162,11 @@ def main() -> None:
             fail("Expected optional Xenia patcher source block not found exactly once.")
         cmake_text = cmake_text.replace(OLD_PATCHER_BLOCK, NEW_PATCHER_BLOCK, 1)
         changed = True
+    if NEW_APP_BLOCK not in cmake_text:
+        if cmake_text.count(OLD_APP_BLOCK) != 1:
+            fail("Expected Xenia app source block not found exactly once.")
+        cmake_text = cmake_text.replace(OLD_APP_BLOCK, NEW_APP_BLOCK, 1)
+        changed = True
     if NEW_FILTER not in cmake_text:
         if cmake_text.count(OLD_FILTER) != 1:
             fail("Expected source-filter anchor not found exactly once; upstream CMake changed.")
@@ -100,7 +189,28 @@ def main() -> None:
         temp.write_text(cmake_text, encoding="utf-8")
         temp.replace(CMAKE)
 
-    print("Android compatibility patch: PASS (POSIX desktop console excluded; Android no-op factory included).")
+    app_text = APP_MAIN.read_text(encoding="utf-8")
+    app_changed = False
+    for old_block, new_block, label in (
+        (OLD_HID_INCLUDE, NEW_HID_INCLUDE, "Android HID include"),
+        (OLD_HID_OPTIONS, NEW_HID_OPTIONS, "Android HID options"),
+        (OLD_HID_FACTORY, NEW_HID_FACTORY, "Android HID driver registration"),
+    ):
+        if new_block not in app_text:
+            if app_text.count(old_block) != 1:
+                fail(f"Expected {label} patch anchor not found exactly once.")
+            app_text = app_text.replace(old_block, new_block, 1)
+            app_changed = True
+
+    if app_changed:
+        app_temp = APP_MAIN.with_suffix(".cc.tmp")
+        app_temp.write_text(app_text, encoding="utf-8")
+        app_temp.replace(APP_MAIN)
+
+    if "AndroidInputDriver" not in app_text or 'factory.Add("android"' not in app_text:
+        fail("Android gamepad input driver was not registered in the emulator HID factory.")
+
+    print("Android compatibility patch: PASS (POSIX console excluded; optional app files guarded; Android gamepad driver registered).")
 
 
 if __name__ == "__main__":
