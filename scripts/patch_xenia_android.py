@@ -42,6 +42,37 @@ APP_MAIN = XENIA / "src" / "xenia" / "app" / "xenia_main.cc"
 ANDROID_HID_HEADER = XENIA / "src" / "xenia" / "hid" / "android_input_driver.h"
 OLD_APP_FLUSH = "  xe::FlushLog();"
 NEW_APP_FLUSH = "  xe::ShutdownLogging();"
+
+OLD_WINDOW_SIZE_DECLS = """DECLARE_int32(window_size_x);
+DECLARE_int32(window_size_y);"""
+NEW_WINDOW_SIZE_DEFS = """DEFINE_int32(window_size_x, 1280,
+             "Initial Android window width in pixels.", "Display");
+DEFINE_int32(window_size_y, 720,
+             "Initial Android window height in pixels.", "Display");"""
+
+GAME_REGION_FUNCTION = """uint32_t xeXGetGameRegion() {
+  static uint32_t constexpr table[] = {
+      0xFFFFu, 0x03FFu, 0x02FEu, 0x02FEu, 0x03FFu, 0x02FEu, 0x0201u, 0x03FFu,
+      0x02FEu, 0x02FEu, 0x03FFu, 0x03FFu, 0x03FFu, 0x03FFu, 0x02FEu, 0x03FFu,
+      0x00FFu, 0xFFFFu, 0x02FEu, 0x03FFu, 0x0102u, 0x03FFu, 0x03FFu, 0x02FEu,
+      0x02FEu, 0x02FEu, 0x03FFu, 0x03FFu, 0x03FFu, 0x02FEu, 0x03FFu, 0x02FEu,
+      0x02FEu, 0x02FEu, 0x02FEu, 0x02FEu, 0x02FEu, 0x02FEu, 0x03FFu, 0x03FFu,
+      0x03FFu, 0x02FEu, 0x02FEu, 0x03FFu, 0x02FEu, 0x02FEu, 0x03FFu, 0x03FFu,
+      0x03FFu, 0x02FEu, 0x02FEu, 0x03FFu, 0x03FFu, 0x0101u, 0x03FFu, 0x03FFu,
+      0x03FFu, 0x03FFu, 0x03FFu, 0x03FFu, 0x02FEu, 0x02FEu, 0x02FEu, 0x02FEu,
+      0x03FFu, 0x03FFu, 0x02FEu, 0x02FEu, 0x03FFu, 0x0102u, 0x03FFu, 0x00FFu,
+      0x03FFu, 0x03FFu, 0x02FEu, 0x02FEu, 0x0201u, 0x03FFu, 0x03FFu, 0x03FFu,
+      0x03FFu, 0x03FFu, 0x02FEu, 0x03FFu, 0x02FEu, 0x03FFu, 0x03FFu, 0x02FEu,
+      0x02FEu, 0x03FFu, 0x02FEu, 0x03FFu, 0x02FEu, 0x02FEu, 0xFFFFu, 0x03FFu,
+      0x03FFu, 0x03FFu, 0x03FFu, 0x02FEu, 0x03FFu, 0x03FFu, 0x02FEu, 0x00FFu,
+      0x03FFu, 0x03FFu, 0x03FFu, 0x03FFu, 0x03FFu, 0x03FFu, 0x03FFu};
+  const auto country = static_cast<uint8_t>(cvars::user_country);
+  return country < xe::countof(table) ? table[country] : 0xFFFFu;
+}
+
+dword_result_t XGetGameRegion_entry() { return xeXGetGameRegion(); }
+DECLARE_XAM_EXPORT1(XGetGameRegion, kNone, kStub);"""
+
 OLD_HID_INPUT_TYPE = """  X_RESULT GetKeystroke(uint32_t user_index, uint32_t flags,
                         X_INPUT_KEYSTROKE* out_keystroke) override;
 
@@ -191,7 +222,11 @@ NEW_IPTV_NAME_FUNCTION = """dword_result_t XamIptvGetServiceName_entry(lpdword_t
 OLD_XAM_INFO_CVAR_MARKER = """DEFINE_bool(staging_mode, 0,
             "Enables preview mode in dashboards to render debug information.",
             "Kernel");"""
-NEW_XAM_INFO_CVAR_MARKER = OLD_XAM_INFO_CVAR_MARKER + "\nDECLARE_uint32(audio_flag);"
+NEW_XAM_INFO_CVAR_MARKER = (
+    OLD_XAM_INFO_CVAR_MARKER
+    + "\nDECLARE_uint32(audio_flag);"
+    + "\nDECLARE_int32(user_country);"
+)
 
 OLD_XCONFIG_LANGUAGE = """      title_name_ = game_info_database_->GetTitleName(static_cast<XLanguage>(
           kernel_state_->xconfig()->ReadSetting<uint32_t>(
@@ -290,6 +325,7 @@ def main() -> None:
         (OLD_HID_INCLUDE, NEW_HID_INCLUDE, "Android HID include"),
         (OLD_HID_OPTIONS, NEW_HID_OPTIONS, "Android HID options"),
         (OLD_HID_FACTORY, NEW_HID_FACTORY, "Android HID driver registration"),
+        (OLD_WINDOW_SIZE_DECLS, NEW_WINDOW_SIZE_DEFS, "Android window-size cvar definitions"),
     ):
         if new_block not in app_text:
             if app_text.count(old_block) != 1:
@@ -317,6 +353,11 @@ def main() -> None:
 
     if "AndroidInputDriver" not in app_text or 'factory.Add("android"' not in app_text:
         fail("Android gamepad input driver was not registered in the emulator HID factory.")
+    if ("DEFINE_int32(window_size_x, 1280" not in app_text
+            or "DEFINE_int32(window_size_y, 720" not in app_text
+            or "DECLARE_int32(window_size_x);" in app_text
+            or "DECLARE_int32(window_size_y);" in app_text):
+        fail("Android window-size cvars are not defined in the Xenia app translation unit.")
 
     if not ANDROID_HID_HEADER.is_file():
         fail(f"Android HID driver header is missing: {ANDROID_HID_HEADER}")
@@ -434,6 +475,29 @@ def main() -> None:
             OLD_XAM_INFO_CVAR_MARKER, NEW_XAM_INFO_CVAR_MARKER, 1
         )
         xam_info_changed = True
+    if "DECLARE_int32(user_country);" not in xam_info_text:
+        if xam_info_text.count("DECLARE_uint32(audio_flag);") != 1:
+            fail("Expected XAM audio cvar declaration anchor exactly once.")
+        xam_info_text = xam_info_text.replace(
+            "DECLARE_uint32(audio_flag);",
+            "DECLARE_uint32(audio_flag);\nDECLARE_int32(user_country);",
+            1,
+        )
+        xam_info_changed = True
+    # Xeo's older XAM info patch removed the game-region helper still called
+    # by the pinned upstream xam_locale.cc. Restore the current upstream helper
+    # and export so both the locale call and guest XGetGameRegion resolve.
+    if "uint32_t xeXGetGameRegion()" not in xam_info_text:
+        region_anchor = "DECLARE_XAM_EXPORT1(XGetAVPack, kNone, kStub);"
+        if xam_info_text.count(region_anchor) != 1:
+            fail("Expected XGetAVPack export anchor once before inserting game-region helper.")
+        xam_info_text = xam_info_text.replace(
+            region_anchor, region_anchor + "\n\n" + GAME_REGION_FUNCTION, 1
+        )
+        xam_info_changed = True
+    if ("uint32_t xeXGetGameRegion()" not in xam_info_text
+            or "DECLARE_XAM_EXPORT1(XGetGameRegion, kNone, kStub);" not in xam_info_text):
+        fail("XAM game-region helper/export is missing after compatibility patch.")
     if NEW_AUDIO_FLAGS_READ not in xam_info_text:
         if xam_info_text.count(OLD_AUDIO_FLAGS_READ) != 1:
             fail("Expected old XAM audio XConfig lookup exactly once.")
@@ -472,7 +536,9 @@ def main() -> None:
         xam_info_temp.write_text(xam_info_text, encoding="utf-8")
         xam_info_temp.replace(XAM_INFO_SOURCE)
 
-    print("Android compatibility patch: PASS (HID, ARM64 PPC JIT, current XAM config API and optional app files).")
+    if "DECLARE_int32(user_country);" not in xam_info_text:
+        fail("XAM game-region cvar declaration is missing.")
+    print("Android compatibility patch: PASS (HID, ARM64 PPC JIT, game-region helper, window cvars, current XAM config API and optional app files).")
 
 
 if __name__ == "__main__":
