@@ -352,6 +352,18 @@ def main() -> None:
             or "xenia/kernel/xconfig.h" in xam_info_text
             or "GetIptvNameAddress()" in xam_info_text):
         fail("Obsolete kernel XConfig/IPTV APIs remain in XAM info source.")
+    # The old Xeo patch used FlushLog, removed upstream. ShutdownLogging queues
+    # the logger terminator, waits for the writer thread, and flushes file sinks
+    # during sink destruction before the process exits.
+    if "xe::FlushLog();" in xam_info_text:
+        if xam_info_text.count("xe::FlushLog();") != 2:
+            fail("Expected the two obsolete XAM log flush calls exactly once each.")
+        xam_info_text = xam_info_text.replace(
+            "xe::FlushLog();", "xe::ShutdownLogging();"
+        )
+        xam_info_changed = True
+    if "xe::FlushLog();" in xam_info_text:
+        fail("Obsolete XAM FlushLog call remains.")
     if xam_info_changed:
         xam_info_temp = XAM_INFO_SOURCE.with_suffix(".cc.tmp")
         xam_info_temp.write_text(xam_info_text, encoding="utf-8")
