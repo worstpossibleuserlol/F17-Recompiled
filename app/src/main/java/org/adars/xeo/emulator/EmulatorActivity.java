@@ -1,14 +1,17 @@
 package org.adars.xeo.emulator;
 import android.app.AlertDialog;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.Gravity;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.widget.TextView;
 import com.f17recompiled.RuntimeBridge;
 
 /** F17's in-process Xenia surface; JNI expects this exact class name. */
@@ -46,6 +49,20 @@ public final class EmulatorActivity extends WindowedAppActivity {
                 nativeSetGamepadState(buttons, lt, rt, lx, ly, rx, ry));
         touchOverlay.setControlsVisible(getIntent().getBooleanExtra(EXTRA_TOUCH_CONTROLS, true));
         root.addView(touchOverlay, new FrameLayout.LayoutParams(-1, -1));
+        TextView menuButton=new TextView(this);
+        menuButton.setText("F17  MENU  v");
+        menuButton.setTextColor(0xFFFFD42A);menuButton.setTextSize(12f);
+        menuButton.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
+        menuButton.setGravity(Gravity.CENTER);menuButton.setPadding(dp(12),0,dp(12),0);
+        GradientDrawable menuBackground=new GradientDrawable();
+        menuBackground.setColor(0xE612191E);menuBackground.setCornerRadius(dp(9));
+        menuBackground.setStroke(dp(1.5f),0xFFFFD42A);
+        menuButton.setBackground(menuBackground);menuButton.setElevation(dp(8));
+        menuButton.setContentDescription("Open F17 game menu");
+        menuButton.setOnClickListener(v->showGameMenu());
+        FrameLayout.LayoutParams menuParams=new FrameLayout.LayoutParams(dp(112),dp(42),Gravity.TOP|Gravity.END);
+        menuParams.topMargin=dp(12);menuParams.rightMargin=dp(12);
+        root.addView(menuButton,menuParams);
         setContentView(root);
         setWindowSurfaceView(surface);
         graphicsApplyAttempts = 0;
@@ -100,69 +117,67 @@ public final class EmulatorActivity extends WindowedAppActivity {
         }
     }
     @Override public void onBackPressed() {
-        // A modal menu must never leave a held virtual button or analog axis active.
-        if (touchOverlay != null) touchOverlay.releaseAllInputs();
-        final boolean visible = touchOverlay != null && touchOverlay.areControlsVisible();
-        final String[] actions = {
-                "CUSTOMIZE CONTROLLER",
-                visible ? "HIDE TOUCH CONTROLS" : "SHOW TOUCH CONTROLS",
-                "RESET CONTROLLER LAYOUT",
-                "EXIT GAME"
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("FIFA 17")
-                .setItems(actions, (dialog, which) -> {
-                    switch (which) {
-                        case 0:
-                            if (touchOverlay != null) {
-                                if (!touchOverlay.areControlsVisible()) {
-                                    touchOverlay.setControlsVisible(true);
-                                    getSharedPreferences("f17_settings", MODE_PRIVATE)
-                                            .edit().putBoolean("touch", true).apply();
-                                }
-                                if (!touchOverlay.isEditMode()) {
-                                    touchOverlay.toggleEditMode();
-                                }
-                                Toast.makeText(this,
-                                        "Drag controls, then tap DONE to save.",
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                            break;
-                        case 1:
-                            if (touchOverlay != null) {
-                                final boolean show = !touchOverlay.areControlsVisible();
-                                touchOverlay.setControlsVisible(show);
-                                getSharedPreferences("f17_settings", MODE_PRIVATE)
-                                        .edit().putBoolean("touch", show).apply();
-                            }
-                            break;
-                        case 2:
-                            new AlertDialog.Builder(this)
-                                    .setTitle("RESET CONTROLLER LAYOUT?")
-                                    .setMessage("Move every Xbox 360 control back to its default position?")
-                                    .setNegativeButton("CANCEL", null)
-                                    .setPositiveButton("RESET", (d, w) -> {
-                                        if (touchOverlay != null) touchOverlay.resetLayout();
-                                        Toast.makeText(this, "Controller layout reset",
-                                                Toast.LENGTH_SHORT).show();
-                                    }).show();
-                            break;
-                        case 3:
-                            new AlertDialog.Builder(this)
-                                    .setTitle("EXIT FIFA 17?")
-                                    .setMessage("Close this game session and return to F17 Recompiled?")
-                                    .setNegativeButton("CANCEL", null)
-                                    .setPositiveButton("EXIT", (d, w) -> {
-                                        getSharedPreferences("f17_settings", MODE_PRIVATE).edit()
-                                                .putBoolean("last_session_started", false).apply();
-                                        finish();
-                                    }).show();
-                            break;
-                    }
-                })
-                .setNegativeButton("CLOSE", null)
-                .show();
+        if(touchOverlay!=null)touchOverlay.releaseAllInputs();
+        showGameMenu();
     }
+
+    private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
+
+    private void showGameMenu() {
+        final boolean visible=touchOverlay!=null&&touchOverlay.areControlsVisible();
+        final String[] actions={"RESUME GAME","RETURN TO F17 MENU","CUSTOMIZE CONTROLLER",
+                visible?"HIDE TOUCH CONTROLS":"SHOW TOUCH CONTROLS","RESET CONTROLLER LAYOUT","EXIT F17 APP"};
+        new AlertDialog.Builder(this).setTitle("F17 RECOMPILED").setItems(actions,(dialog,which)->{
+            switch(which) {
+                case 0: break;
+                case 1: confirmReturnToLauncher(); break;
+                case 2:
+                    if(touchOverlay!=null) {
+                        if(!touchOverlay.areControlsVisible()) {
+                            touchOverlay.setControlsVisible(true);
+                            getSharedPreferences("f17_settings",MODE_PRIVATE).edit().putBoolean("touch",true).apply();
+                        }
+                        if(!touchOverlay.isEditMode())touchOverlay.toggleEditMode();
+                        Toast.makeText(this,"Drag controls, then tap DONE to save.",Toast.LENGTH_SHORT).show();
+                    }
+                    break;
+                case 3:
+                    if(touchOverlay!=null) {
+                        boolean show=!touchOverlay.areControlsVisible();touchOverlay.setControlsVisible(show);
+                        getSharedPreferences("f17_settings",MODE_PRIVATE).edit().putBoolean("touch",show).apply();
+                    }
+                    break;
+                case 4:
+                    new AlertDialog.Builder(this).setTitle("RESET CONTROLLER LAYOUT?")
+                            .setMessage("Move every Xbox 360 control back to its default position?")
+                            .setNegativeButton("CANCEL",null).setPositiveButton("RESET",(d,w)->{
+                                if(touchOverlay!=null)touchOverlay.resetLayout();
+                                Toast.makeText(this,"Controller layout reset",Toast.LENGTH_SHORT).show();
+                            }).show();
+                    break;
+                case 5:
+                    new AlertDialog.Builder(this).setTitle("EXIT F17 RECOMPILED?")
+                            .setMessage("Close the game and the app? Your imported ISO and saved file permission will be kept.")
+                            .setNegativeButton("CANCEL",null).setPositiveButton("EXIT",(d,w)->{
+                                clearResumeMarker();finishAffinity();
+                            }).show();
+                    break;
+            }
+        }).setNegativeButton("CLOSE",null).show();
+    }
+
+    private void confirmReturnToLauncher() {
+        new AlertDialog.Builder(this).setTitle("RETURN TO F17 MENU?")
+                .setMessage("End this game session and return to the start menu. Your imported ISO, file permission, settings and controller layout will stay saved. The next app launch will open the menu instead of auto-resuming.")
+                .setNegativeButton("CANCEL",null).setPositiveButton("RETURN",(dialog,which)->{
+                    clearResumeMarker();finish();
+                }).show();
+    }
+
+    private void clearResumeMarker() {
+        getSharedPreferences("f17_settings",MODE_PRIVATE).edit().putBoolean("last_session_started",false).apply();
+    }
+
     @Override protected void onDestroy() {
         graphicsHandler.removeCallbacks(applyGraphicsRunnable);
         if (touchOverlay != null) touchOverlay.releaseAllInputs();

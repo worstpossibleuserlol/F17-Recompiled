@@ -40,6 +40,12 @@ Launch is permitted only for FIFA 17 Xbox 360 title ID `0x454109F4` and NTSC-U r
 - Imported mods are kept in private app storage with selected-state management. Xenia mod mounting/load order is not connected yet.
 - Physical-device testing remains required for ISO access, GPU initialization, gameplay, controls, exit, save behaviour and crash recovery.
 
+## Session exit and resume
+The launcher retains the selected ISO URI and persistable read permission separately from `last_session_started`. If Resume last game is selected and a previous session started successfully, opening the app verifies the saved image and starts the game. The gameplay activity exposes an always-visible F17 MENU button and Android Back menu. RETURN TO F17 MENU clears only `last_session_started` and finishes the game activity; the existing MainActivity is revealed with the ISO and permissions preserved. EXIT F17 APP clears the resume marker and closes the task. Crashes and failed native initialization also clear the marker.
+
+## Driver package manager
+F17 can import ZIP/APK bundles containing native libraries or a raw little-endian ARM64 ELF `.so`, validate package structure, store the original package privately and let the user set a display alias. Turnip is shown as an Adreno-only profile. The active renderer remains Android's System Vulkan driver in this alpha: the app does not replace vendor HAL files, install system drivers, or dynamically load arbitrary driver libraries. Preferred profile selection is metadata only pending a reviewed native loader and per-device validation.
+
 ## Build
 JDK 17, Gradle 8.9, Android SDK 35, NDK 26.1.10909125, CMake 3.22.1, glslang-tools and spirv-tools.
 

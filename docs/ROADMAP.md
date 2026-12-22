@@ -12,6 +12,12 @@ Release target: **1.0.0-alpha**.
 - Black/yellow interface, navigable menu directory, game library and launch preflight.
 - Android gamepad detection and copyable diagnostics report.
 
+## Implemented launcher and driver management (with clear capability boundary)
+- In-game always-visible F17 MENU control plus Android Back actions for Resume, Return to F17 Menu and Exit F17 App.
+- Returning to the launcher clears only the resume marker and preserves ISO URI permission, user settings and controller layout.
+- Session page for Open menu / Resume last game behaviour; home changes Import ISO to Change ISO when one is already retained.
+- Private driver package library, safe archive / ARM64 ELF validation, editable display aliases, preferred profile metadata and Adreno-only Turnip eligibility messaging. Android System Vulkan remains the actual active driver.
+
 ## Planned, requires native/runtime implementation
 - Real save-state creation, restore and save-management UI.
 - Xenia mod mounting and load-order support.

@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     private final ExecutorService isoExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService modExecutor = Executors.newSingleThreadExecutor();
     private AlertDialog modImportDialog;
-    private static final int PICK_ISO = 1, PICK_MODS = 2, PICK_PROFILE = 3;
+    private static final int PICK_ISO = 1, PICK_MODS = 2, PICK_PROFILE = 3, PICK_DRIVER_PACKAGE = 4;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -146,6 +146,7 @@ public class MainActivity extends Activity {
             case "scaling": v = scaling(); break;
             case "framegen": v = frameGeneration(); break;
             case "drivers": v = drivers(); break;
+            case "session": v = session(); break;
             case "performance": v = performance(); break;
             case "controls": v = controls(); break;
             case "audio": v = audio(); break;
@@ -201,8 +202,11 @@ public class MainActivity extends Activity {
                 && RuntimeBridge.isReady(this);
         action(content, "LAUNCH FIFA 17", ready ? "Start the verified Xbox 360 game session" : launchBlockedReason(),
                 ready, this::launchGame);
-        action(content, "IMPORT GAME IMAGE", "Select your FIFA 17 Xbox 360 USA .iso", true, this::pickIso);
+        action(content, isoUri == null ? "IMPORT GAME IMAGE" : "CHANGE GAME IMAGE",
+                isoUri == null ? "Select your FIFA 17 Xbox 360 USA .iso" : "Saved game: " + isoName + " · replace only when needed", true, this::pickIso);
         action(content, "GAME LIBRARY", "View imported game and verification status", true, () -> showPage("library"));
+        action(content, "DRIVER MANAGER", DriverStore.summary(this), true, () -> showPage("drivers"));
+        action(content, "STARTUP & SESSION", "Resume behaviour and safe return-to-menu options", true, () -> showPage("session"));
         action(content, "ALL MENUS", "Browse controls, graphics, saves, diagnostics and more", true, () -> showPage("menu"));
         action(content, "SETTINGS", "Configure supported runtime and interface options", true, () -> showPage("settings"));
         section(content, "PROJECT");
@@ -246,7 +250,8 @@ public class MainActivity extends Activity {
         row(l,"DISPLAY & GRAPHICS","Internal resolution and native game output",()->showPage("graphics"));
         row(l,"LOSSLESS-STYLE SCALING","FidelityFX FSR upscaling and CAS sharpening",()->showPage("scaling"));
         row(l,"FRAME GENERATION","Unavailable in the current Android runtime",()->showPage("framegen"));
-        row(l,"DRIVERS","Vulkan detection and user driver profiles",()->showPage("drivers"));
+        row(l,"DRIVERS","System Vulkan, Turnip eligibility and imported driver packages",()->showPage("drivers"));
+        row(l,"STARTUP & SESSION","Automatic resume, saved ISO access and return-to-menu behaviour",()->showPage("session"));
         row(l,"PERFORMANCE PROFILES","Resolution and FSR/CAS presets",()->showPage("profiles"));
         row(l,"PERFORMANCE","Connected runtime status and cache limits",()->showPage("performance"));
         row(l,"CONTROLS","Gamepad, touchscreen and vibration",()->showPage("controls"));
@@ -278,7 +283,9 @@ public class MainActivity extends Activity {
         row(l,"PERFORMANCE PROFILES","Presets for supported resolution and output scaling",()->showPage("profiles"));
         row(l,"PERFORMANCE","Runtime-aware performance and cache status",()->showPage("performance"));
         row(l,"AUDIO","Audio integration status",()->showPage("audio"));
-        row(l,"DRIVERS","Vulkan capability and profile storage",()->showPage("drivers"));
+        row(l,"DRIVERS","System Vulkan, Turnip eligibility and imported driver packages",()->showPage("drivers"));
+        section(l,"SESSION & RECOVERY");
+        row(l,"STARTUP & SESSION","Resume last game or open the F17 start menu",()->showPage("session"));
         row(l,"STORAGE","ISO permission and temporary cache",()->showPage("storage"));
         row(l,"MOD LIBRARY","Imported mod files (mounting not implemented)",()->showPage("mods"));
         row(l,"SAVE DATA & STATES","Save-state support status",()->showPage("save_data"));
@@ -424,12 +431,92 @@ public class MainActivity extends Activity {
         parent.addView(heading,new LinearLayout.LayoutParams(-1,-2));
     }
     private View drivers() {
-        LinearLayout l=page("DRIVERS","Profiles only; F17 does not replace Android system drivers.");
-        choice(l,"DRIVER PROFILE","driver",new String[]{"Auto-detect","System Vulkan","Runtime-managed"},0);
-        row(l,"IMPORT DRIVER CONFIGURATION (.JSON)","Store a validated JSON profile",this::pickProfile);
+        LinearLayout l=page("DRIVER MANAGER","Manage driver packages and readable names without touching Android system files.");
+        section(l,"ACTIVE RENDERER");
+        row(l,"SYSTEM VULKAN DRIVER","Active · supplied by Android / device manufacturer",
+                () -> info("System Vulkan driver","F17 currently uses the Vulkan driver selected by Android. This is the only driver that the current runtime can safely use."));
         row(l,"VULKAN CAPABILITY",vulkan(),()->info("Vulkan",vulkan()));
-        row(l,"PROFILE STATUS","JSON profiles are stored for reference; they are not applied to Vulkan",()->{});
-        note(l,"F17 does not replace Android system drivers and does not install native .so files. The current runtime bridge does not apply third-party driver profiles.");
+        section(l,"PREFERRED PROFILE");
+        String selected=DriverStore.getSelected(this);
+        row(l,"SYSTEM · DEFAULT",selected.equals("system")?"Selected":"Select Android's installed driver",
+                ()->selectDriverProfile("system"));
+        row(l,"TURNIP · ADRENO ONLY",!DriverStore.isAdrenoDevice()?"Unavailable on this GPU family":(selected.equals("turnip")?"Selected · profile only":"Select profile (runtime loader unavailable)"),
+                ()->{
+                    if(!DriverStore.isAdrenoDevice()) {
+                        info("Turnip unavailable","Turnip is designed for Qualcomm Adreno GPUs. This device reports a non-Adreno GPU, so the System driver remains the supported choice.");
+                    } else selectDriverProfile("turnip");
+                });
+        section(l,"CUSTOM DRIVER PACKAGES");
+        row(l,"IMPORT DRIVER PACKAGE","ZIP / APK bundle containing Vulkan .so files, or an ARM64 .so",this::pickDriverPackage);
+        row(l,"IMPORT JSON PROFILE","Store a legacy configuration profile for reference",this::pickProfile);
+        File[] packages=DriverStore.list(this);
+        if(packages.length==0) note(l,"No custom driver packages imported.");
+        for(File pkg:packages) {
+            final File item=pkg;
+            row(l,DriverStore.getDisplayName(this,item.getName()),
+                    item.getName()+" · "+DriverStore.formatSize(item.length())+(selected.equals("custom:"+item.getName())?" · preferred":""),
+                    ()->driverPackageActions(item));
+        }
+        row(l,"RESET PREFERRED DRIVER","Return to Android's System Vulkan driver",()->selectDriverProfile("system"));
+        note(l,"Important: imported packages are safely stored and can be renamed, but this alpha does not load or replace Vulkan .so files. Android keeps control of the active driver. Turnip and custom package selection are saved profile metadata only until a validated runtime loader exists; no root access or system-file changes are attempted.");
+        return scroll(l);
+    }
+
+    private void selectDriverProfile(String id) {
+        if("turnip".equals(id) && !DriverStore.isAdrenoDevice()) {
+            info("Turnip unavailable","Turnip supports Qualcomm Adreno GPUs, not Mali GPUs.");return;
+        }
+        if(id.startsWith("custom:")) {
+            String fileName=id.substring("custom:".length());
+            if(!new File(DriverStore.directory(this),fileName).isFile()) {
+                info("Driver package missing","The selected package is no longer in the private driver library.");
+                DriverStore.setSelected(this,"system");showPage("drivers");return;
+            }
+        }
+        DriverStore.setSelected(this,id);
+        Toast.makeText(this,"Preferred profile saved · active renderer remains System Vulkan",Toast.LENGTH_LONG).show();
+        showPage("drivers");
+    }
+
+    private void driverPackageActions(File item) {
+        String[] options={"RENAME DISPLAY NAME","SET AS PREFERRED PROFILE","DELETE PACKAGE"};
+        new AlertDialog.Builder(this).setTitle(DriverStore.getDisplayName(this,item.getName()))
+                .setItems(options,(dialog,which)->{
+                    if(which==0) {
+                        android.widget.EditText input=new android.widget.EditText(this);
+                        input.setSingleLine(true);input.setText(DriverStore.getDisplayName(this,item.getName()));
+                        input.setSelection(input.getText().length());input.setHint("Example: MaliSX2");
+                        new AlertDialog.Builder(this).setTitle("DRIVER DISPLAY NAME").setView(input)
+                                .setNegativeButton("CANCEL",null)
+                                .setPositiveButton("SAVE",(d,w)->{
+                                    try { DriverStore.setDisplayName(this,item.getName(),input.getText().toString());showPage("drivers"); }
+                                    catch(IllegalArgumentException invalid) { info("Invalid display name",invalid.getMessage()); }
+                                }).show();
+                    } else if(which==1) selectDriverProfile("custom:"+item.getName());
+                    else if(which==2) {
+                        new AlertDialog.Builder(this).setTitle("DELETE DRIVER PACKAGE?")
+                                .setMessage("Delete the private imported copy? The original file on your device is untouched.")
+                                .setNegativeButton("CANCEL",null)
+                                .setPositiveButton("DELETE",(d,w)->{DriverStore.delete(this,item);showPage("drivers");}).show();
+                    }
+                }).setNegativeButton("CLOSE",null).show();
+    }
+
+    private View session() {
+        LinearLayout l=page("STARTUP & SESSION","Control what happens when F17 is opened again.");
+        choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open start menu","Resume last game"},0);
+        row(l,"LAST SESSION",prefs.getBoolean("last_session_started",false)?"Resume marker saved":"No game session waiting to resume",
+                ()->info("Session status",prefs.getBoolean("last_session_started",false)
+                        ?"F17 will reopen the saved FIFA 17 session when Resume last game is selected. Use the in-game F17 MENU button to return here."
+                        :"The next app launch opens the start menu."));
+        row(l,"SAVED GAME IMAGE",isoUri==null?"No imported ISO":isoName+" · "+(isoAccessValid?"permission retained":"permission needs repair"),
+                ()->showPage("library"));
+        row(l,"OPEN START MENU NEXT TIME","Disable automatic resume without removing the ISO",()->{
+            prefs.edit().putBoolean("last_session_started",false).apply();
+            Toast.makeText(this,"Start menu will open next time · ISO remains saved",Toast.LENGTH_LONG).show();
+            showPage("session");
+        });
+        note(l,"When a game is running, tap the always-visible F17 MENU control at the upper-right or press Android Back. Choose RETURN TO F17 MENU to end only the game session; the imported ISO and its saved Android permission remain intact.");
         return scroll(l);
     }
 
@@ -637,12 +724,27 @@ public class MainActivity extends Activity {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,PICK_PROFILE);
     }
+    private void pickDriverPackage() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/vnd.android.package-archive","application/octet-stream"});
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,PICK_DRIVER_PACKAGE);
+    }
+    private void importDriverPackage(Uri uri) {
+        try {
+            String fileName=DriverStore.importPackage(this,uri,displayName(uri));
+            info("Driver package imported",DriverStore.getDisplayName(this,fileName)+" was copied into F17 private storage. You can rename its display label or mark it as a preferred profile. The active Vulkan driver remains System until runtime driver loading is implemented.");
+        } catch(Exception error) {
+            info("Driver import failed",error.getMessage()==null?"The selected package could not be validated.":error.getMessage());
+        }
+        showPage("drivers");
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK||data==null){if(request==PICK_ISO)showPage("home");return;}
         if(request==PICK_ISO&&data.getData()!=null) importIso(data.getData(),data.getFlags());
         else if(request==PICK_MODS) importMods(data);
         else if(request==PICK_PROFILE&&data.getData()!=null) importProfile(data.getData());
+        else if(request==PICK_DRIVER_PACKAGE&&data.getData()!=null) importDriverPackage(data.getData());
     }
     private void importIso(Uri uri,int flags) {
         String name=displayName(uri);
