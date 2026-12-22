@@ -51,9 +51,8 @@ jobs:
       - name: Prepare pinned Xeo / Xenia sources
         run: |
           test -f runtime/xeo/app/src/main/cpp/CMakeLists.txt
-          # Xeo's recorded Xenia gitlink predates its Android CMake files and
-          # has no ARM64 PPC JIT. pin_xenia_canary.sh upgrades that known gitlink.
-          git -C runtime/xeo submodule update --init --depth 1 xenia-upstream
+          # Initialize a fresh repository directly at the reviewed ARM64 pin.
+          # setup.sh then fetches its recursive dependencies serially.
           bash scripts/pin_xenia_canary.sh
           python3 scripts/patch_xeo_setup.py
           bash runtime/xeo/setup.sh

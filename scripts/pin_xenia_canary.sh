@@ -6,13 +6,19 @@ UPSTREAM="$ROOT/runtime/xeo/xenia-upstream"
 PIN="67cdaad18d464e744496835d064ff528f34e8b81"
 REMOTE="https://github.com/xenia-canary/xenia-canary.git"
 
-if [[ ! -e "$UPSTREAM/.git" ]]; then
-  if [[ -e "$UPSTREAM" ]]; then
-    echo "Refusing to replace unexpected Xenia directory: $UPSTREAM" >&2
+# Initialize a clean repository directly at the reviewed commit. Avoid first
+# checking out Xeo's stale shallow gitlink and then mutating its shallow file
+# during a second fetch (Git can report "shallow file has changed since we read it").
+if [[ -d "$UPSTREAM" && ! -e "$UPSTREAM/.git" ]]; then
+  if ! rmdir "$UPSTREAM" 2>/dev/null; then
+    echo "Refusing to replace non-empty Xenia directory without Git metadata: $UPSTREAM" >&2
     exit 1
   fi
-  mkdir -p "$(dirname "$UPSTREAM")"
-  git clone --no-checkout "$REMOTE" "$UPSTREAM"
+fi
+if [[ ! -e "$UPSTREAM/.git" ]]; then
+  mkdir -p "$UPSTREAM"
+  git -C "$UPSTREAM" init
+  git -C "$UPSTREAM" remote add origin "$REMOTE"
 fi
 
 # Xeo's August 2026 gitlink points to a revision without an ARM64 PPC JIT.
@@ -25,12 +31,11 @@ if [[ "$XEO_RECORDED_PIN" != "$EXPECTED_XEO_PIN" ]]; then
 fi
 echo "Upgrading stale Xeo Xenia gitlink ($XEO_RECORDED_PIN) to ARM64-capable pin $PIN"
 
-if git -C "$UPSTREAM" rev-parse --verify HEAD >/dev/null 2>&1; then
-  git -C "$UPSTREAM" reset --hard
+CURRENT="$(git -C "$UPSTREAM" rev-parse --verify HEAD 2>/dev/null || true)"
+if [[ "$CURRENT" != "$PIN" ]]; then
+  git -C "$UPSTREAM" fetch --depth 1 origin "$PIN"
+  git -C "$UPSTREAM" checkout --detach "$PIN"
 fi
-
-git -C "$UPSTREAM" fetch --depth 1 origin "$PIN"
-git -C "$UPSTREAM" checkout --detach "$PIN"
 
 ACTUAL="$(git -C "$UPSTREAM" rev-parse HEAD)"
 if [[ "$ACTUAL" != "$PIN" ]]; then
