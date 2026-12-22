@@ -157,7 +157,7 @@ NEW_IPTV_NAME_READ = """  // Keep a harmless local display name; Android has no 
 OLD_XAM_INFO_CVAR_MARKER = """DEFINE_bool(staging_mode, 0,
             "Enables preview mode in dashboards to render debug information.",
             "Kernel");"""
-NEW_XAM_INFO_CVAR_MARKER = OLD_XAM_INFO_CVAR_MARKER + "\\nDECLARE_uint32(audio_flag);"
+NEW_XAM_INFO_CVAR_MARKER = OLD_XAM_INFO_CVAR_MARKER + "\nDECLARE_uint32(audio_flag);"
 
 OLD_XCONFIG_LANGUAGE = """      title_name_ = game_info_database_->GetTitleName(static_cast<XLanguage>(
           kernel_state_->xconfig()->ReadSetting<uint32_t>(
