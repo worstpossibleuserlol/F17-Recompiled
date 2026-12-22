@@ -9,10 +9,17 @@
 - Xeo's repository is an archived research baseline; review all upstream patch/API compatibility before release.
 
 ## Android/Bionic compatibility
-The pinned Xenia Canary revision is checked out by `scripts/pin_xenia_canary.sh` so CI does not silently build against a moving branch head. Before CMake runs, `scripts/patch_xenia_android.py` excludes the desktop POSIX terminal-window source (`console_window_posix.cc`) and adds F17's Android no-op console factory. The POSIX source calls `secure_getenv` and `posix_spawnp`, which are not part of Android's Bionic app environment; a desktop terminal window is not meaningful inside the Android UI. Runtime logging remains available through Android logcat.
+The pinned Xenia Canary revision is checked out by `scripts/pin_xenia_canary.sh` so CI does not silently build against a moving branch head. This revision uses the `console.h` / `console_posix.cc` interface; it no longer contains the old `ConsoleWindow` class, so F17 does not compile a synthetic console-window stub.
 
-The patch script verifies its expected source/CMake anchors and refuses fuzzy edits. It excludes Xenia's desktop POSIX terminal-window implementation, adds F17's Android console factory, guards optional desktop patcher/settings sources, includes the ARM64 A64 CPU backend sources, and wires `A64Backend` into emulator initialization. It also registers the Android HID driver that receives the touch overlay's JNI button/stick/trigger state; without that registration Xenia would fall back to its no-op driver. Xeo initializes nested dependencies with serialized shallow fetches to avoid Git's concurrent shallow-metadata race.
+Before CMake runs, `scripts/patch_xenia_android.py` verifies and applies narrow compatibility changes:
+- Guards optional game-patcher and desktop settings-dialog source lists when those source files are absent from the pinned upstream revision.
+- Adds Xenia's ARM64 A64 CPU backend sources to the Android target.
+- Wires `A64Backend` into emulator initialization when the upstream pin does not already contain it.
+- Registers `AndroidInputDriver` with Xenia's HID factory. This is essential: otherwise the JNI touch-gamepad callback would update a static input state that the emulator never reads, and Xenia would fall back to its no-op controller.
+- Keeps the Android console and logging path supplied by the pinned upstream implementation.
 
+Xeo initializes nested dependencies with serialized shallow fetches to avoid Git's concurrent shallow-metadata race.
+ 
 ## Integration design
 F17 compiles the upstream CMake project into `libxeo.so` inside its own APK. The Xeo launcher, settings UI and app identity are not imported. F17 supplies the minimum JNI lifecycle/surface adapters using the exact `org.adars.xeo.emulator` class names expected by Xeo's exported native symbols.
 

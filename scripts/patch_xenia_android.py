@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Apply small, reproducible Android/Bionic adaptations to the pinned Xeo tree.
+"""Apply reproducible Android adaptations to the pinned Xeo/Xenia source tree.
 
-This deliberately removes Xenia's desktop POSIX terminal-window implementation
-from the Android target. That implementation calls glibc/Linux desktop APIs
-(secure_getenv and posix_spawnp) that are unavailable in Android's Bionic libc.
-Android logging remains available through Xeo's Android logging backend.
-"""
+The current ARM64-capable Xenia revision uses console.h and console_posix.cc;
+it has no ConsoleWindow class, so this patcher does not inject a terminal stub.
+It wires Xeo's Android HID driver into the app's actual input factory, adds
+ARM64 A64 CPU sources to the Android target, and guards optional source files
+that are absent from the pinned upstream revision."""
 from __future__ import annotations
 
 import sys
