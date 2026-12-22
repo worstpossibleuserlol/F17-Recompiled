@@ -40,6 +40,45 @@ endif()"""
 
 APP_MAIN = XENIA / "src" / "xenia" / "app" / "xenia_main.cc"
 ANDROID_HID_HEADER = XENIA / "src" / "xenia" / "hid" / "android_input_driver.h"
+JNI_SOURCE = XEO / "app" / "src" / "main" / "cpp" / "jni" / "windowed_app_jni.cc"
+SCALING_JNI_FUNCTION = """
+JNIEXPORT jboolean JNICALL
+Java_org_adars_xeo_emulator_EmulatorActivity_nativeSetDisplayScaling(
+    JNIEnv* /*env*/, jobject /*activity*/, jint effect,
+    jfloat fsr_sharpness, jfloat cas_sharpness, jboolean dither) {
+  xe::Emulator* emulator = xe::GetActiveEmulator();
+  if (!emulator) {
+    return JNI_FALSE;
+  }
+  xe::gpu::GraphicsSystem* graphics_system = emulator->graphics_system();
+  xe::ui::Presenter* presenter =
+      graphics_system ? graphics_system->presenter() : nullptr;
+  if (!presenter) {
+    return JNI_FALSE;
+  }
+
+  auto config = presenter->GetGuestOutputPaintConfigFromUIThread();
+  using Effect = xe::ui::Presenter::GuestOutputPaintConfig::Effect;
+  switch (effect) {
+    case 0:
+      config.SetEffect(Effect::kBilinear);
+      break;
+    case 1:
+      config.SetEffect(Effect::kFsr);
+      break;
+    case 2:
+      config.SetEffect(Effect::kCas);
+      break;
+    default:
+      return JNI_FALSE;
+  }
+  config.SetFsrSharpnessReduction(fsr_sharpness);
+  config.SetCasAdditionalSharpness(cas_sharpness);
+  config.SetDither(dither == JNI_TRUE);
+  presenter->SetGuestOutputPaintConfigFromUIThread(config);
+  return JNI_TRUE;
+}
+"""
 OLD_APP_FLUSH = "  xe::FlushLog();"
 NEW_APP_FLUSH = "  xe::ShutdownLogging();"
 
@@ -538,6 +577,34 @@ def main() -> None:
 
     if "DECLARE_int32(user_country);" not in xam_info_text:
         fail("XAM game-region cvar declaration is missing.")
+    # Expose Xenia's existing Vulkan FidelityFX FSR/CAS output scaler to the
+    # Android activity. The setter is called from the UI thread as required by
+    # Presenter::SetGuestOutputPaintConfigFromUIThread.
+    if not JNI_SOURCE.is_file():
+        fail(f"Xeo Android JNI bridge is missing: {JNI_SOURCE}")
+    jni_text = JNI_SOURCE.read_text(encoding="utf-8")
+    for include in (
+            '#include "xenia/gpu/graphics_system.h"',
+            '#include "xenia/ui/presenter.h"'):
+        if include not in jni_text:
+            include_anchor = '#include "xenia/emulator.h"'
+            if jni_text.count(include_anchor) != 1:
+                fail("Expected Xeo JNI emulator include anchor exactly once.")
+            jni_text = jni_text.replace(include_anchor,
+                                        include_anchor + "\n" + include, 1)
+    if SCALING_JNI_FUNCTION.strip() not in jni_text:
+        extern_close = "}  // extern \"C\""
+        if jni_text.count(extern_close) != 1:
+            fail("Expected one JNI extern-C closing anchor.")
+        jni_text = jni_text.replace(
+            extern_close, SCALING_JNI_FUNCTION + "\n" + extern_close, 1)
+    if ("nativeSetDisplayScaling" not in jni_text
+            or "SetGuestOutputPaintConfigFromUIThread(config)" not in jni_text):
+        fail("FidelityFX output scaling JNI bridge was not installed.")
+    jni_temp = JNI_SOURCE.with_suffix(".cc.tmp")
+    jni_temp.write_text(jni_text, encoding="utf-8")
+    jni_temp.replace(JNI_SOURCE)
+
     print("Android compatibility patch: PASS (HID, ARM64 PPC JIT, game-region helper, window cvars, current XAM config API and optional app files).")
 
 

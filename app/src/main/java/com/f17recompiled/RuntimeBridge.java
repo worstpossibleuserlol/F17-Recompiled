@@ -58,9 +58,29 @@ public final class RuntimeBridge {
             if (!new File(target).canRead()) { pfd.close(); return false; }
             Bundle cvars = new Bundle();
             cvars.putString("target", target);
+            int[] resolutionCvars = {0, 4, 6, 8, 12, 13, 14, 16};
+            int resolutionChoice = prefs.getInt("internal_resolution", 3);
+            if (resolutionChoice < 0 || resolutionChoice >= resolutionCvars.length) {
+                resolutionChoice = 3;
+            }
+            cvars.putInt("internal_display_resolution", resolutionCvars[resolutionChoice]);
+
             Intent intent = new Intent(activity, EmulatorActivity.class);
             intent.putExtra(WindowedAppActivity.EXTRA_CVARS, cvars);
             intent.putExtra(EmulatorActivity.EXTRA_TOUCH_CONTROLS, prefs.getBoolean("touch", true));
+            int scaler = prefs.getInt("output_scaler", 1);
+            if (scaler < 0 || scaler > 2) scaler = 1;
+            float[] fsrSharpness = {0.0f, 0.2f, 0.6f, 1.2f};
+            float[] casSharpness = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
+            int fsrChoice = prefs.getInt("fsr_sharpness", 1);
+            int casChoice = prefs.getInt("cas_sharpness", 2);
+            if (fsrChoice < 0 || fsrChoice >= fsrSharpness.length) fsrChoice = 1;
+            if (casChoice < 0 || casChoice >= casSharpness.length) casChoice = 2;
+            intent.putExtra(EmulatorActivity.EXTRA_OUTPUT_SCALER, scaler);
+            intent.putExtra(EmulatorActivity.EXTRA_FSR_SHARPNESS, fsrSharpness[fsrChoice]);
+            intent.putExtra(EmulatorActivity.EXTRA_CAS_SHARPNESS, casSharpness[casChoice]);
+            intent.putExtra(EmulatorActivity.EXTRA_OUTPUT_DITHER,
+                    prefs.getBoolean("output_dither", true));
             closeGameFile();
             activeGameDescriptor = pfd;
             activity.startActivity(intent);

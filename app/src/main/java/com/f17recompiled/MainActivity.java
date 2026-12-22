@@ -117,6 +117,8 @@ public class MainActivity extends Activity {
         switch (name) {
             case "settings": v = settings(); break;
             case "graphics": v = graphics(); break;
+            case "scaling": v = scaling(); break;
+            case "framegen": v = frameGeneration(); break;
             case "drivers": v = drivers(); break;
             case "performance": v = performance(); break;
             case "controls": v = controls(); break;
@@ -183,7 +185,9 @@ public class MainActivity extends Activity {
     }
     private View settings() {
         LinearLayout l = page("SETTINGS", "Runtime and device configuration.");
-        row(l,"DISPLAY & GRAPHICS","FPS cap, resolution scale, VSync and filtering",()->showPage("graphics"));
+        row(l,"DISPLAY & GRAPHICS","Game resolution, VSync and aspect ratio",()->showPage("graphics"));
+        row(l,"LOSSLESS-STYLE SCALING","FidelityFX FSR upscaling and CAS sharpening",()->showPage("scaling"));
+        row(l,"FRAME GENERATION","Unavailable in the current Android runtime",()->showPage("framegen"));
         row(l,"DRIVERS","Vulkan detection and user driver profiles",()->showPage("drivers"));
         row(l,"PERFORMANCE","CPU workers, shader cache and performance overlay",()->showPage("performance"));
         row(l,"CONTROLS","Gamepad, touchscreen and vibration",()->showPage("controls"));
@@ -194,13 +198,58 @@ public class MainActivity extends Activity {
         return scroll(l);
     }
     private View graphics() {
-        LinearLayout l=page("DISPLAY & GRAPHICS","Saved preferences; runtime application is pending.");
+        LinearLayout l=page("DISPLAY & GRAPHICS","Game output settings for the Xenia Vulkan runtime.");
+        section(l,"GAME RENDERING");
+        choice(l,"INTERNAL RESOLUTION","internal_resolution",
+                new String[]{"640 × 480","800 × 600","1024 × 768","1280 × 720",
+                        "1360 × 768","1440 × 900","1680 × 1050","1920 × 1080"},3);
         choice(l,"FPS CAP","fps",new String[]{"30 FPS","60 FPS"},0);
-        choice(l,"RESOLUTION SCALE","scale",new String[]{"50%","75%","100%","125%","150%"},2);
         toggle(l,"VSYNC","vsync",true);
-        choice(l,"TEXTURE FILTERING","filter",new String[]{"Bilinear","4×","8×","16×"},0);
+        section(l,"SCREEN");
         choice(l,"ASPECT RATIO","ratio",new String[]{"Auto","16:9","16:10","Stretch"},0);
+        row(l,"UPSCALE & SHARPEN","FidelityFX output scaling options",()->showPage("scaling"));
+        row(l,"FRAME GENERATION","Not supported by this Xenia Android backend",()->showPage("framegen"));
+        note(l,"Lower internal resolutions can reduce GPU load. FSR and CAS affect the final image after the game renders.");
         return scroll(l);
+    }
+    private View scaling() {
+        LinearLayout l=page("LOSSLESS-STYLE SCALING","Native Vulkan output upscaling and sharpening.");
+        section(l,"OUTPUT FILTER");
+        choice(l,"UPSCALE MODE","output_scaler",
+                new String[]{"Bilinear (Off)","AMD FidelityFX FSR","AMD FidelityFX CAS"},1);
+        choice(l,"FSR SHARPNESS","fsr_sharpness",
+                new String[]{"Sharp","Balanced","Soft","Very soft"},1);
+        choice(l,"CAS SHARPNESS","cas_sharpness",
+                new String[]{"Off","Low","Medium","High","Maximum"},2);
+        toggle(l,"OUTPUT DITHERING","output_dither",true);
+        note(l,"FSR uses Xenia's built-in EASU + RCAS Vulkan passes. CAS adds adaptive sharpening. These are spatial image filters, not the separate Lossless Scaling desktop app and not frame generation.");
+        row(l,"RESET SCALING","Restore FSR defaults",()->new AlertDialog.Builder(this)
+                .setTitle("Reset scaling settings?")
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("RESET",(d,w)->{
+                    prefs.edit().putInt("output_scaler",1).putInt("fsr_sharpness",1)
+                            .putInt("cas_sharpness",2).putBoolean("output_dither",true).apply();
+                    showPage("scaling");
+                }).show());
+        return scroll(l);
+    }
+    private View frameGeneration() {
+        LinearLayout l=page("FRAME GENERATION","Status: unavailable in the current runtime.");
+        row(l,"FRAME GENERATION","OFF · synthetic frames are not being generated",()->info(
+                "Frame generation unavailable",
+                "The current Xenia Android Vulkan presenter has spatial upscaling and sharpening, but no motion-vector or optical-flow frame-interpolation pipeline. Enabling a switch here would not create real frames."));
+        row(l,"2× FRAME GENERATION","Not available",()->info("Not available",
+                "A compatible frame-interpolation backend must be implemented and validated before this option can be enabled."));
+        row(l,"3× FRAME GENERATION","Not available",()->info("Not available",
+                "The current runtime cannot synthesize intermediate frames."));
+        note(l,"A 120 Hz display refresh rate does not by itself generate extra game frames. This page will only offer working modes when the native renderer supports them.");
+        return scroll(l);
+    }
+    private void section(LinearLayout parent,String label) {
+        TextView heading=text(label,10,accent(),true);
+        heading.setLetterSpacing(.08f);
+        heading.setPadding(dp(4),dp(8),dp(4),dp(6));
+        parent.addView(heading,new LinearLayout.LayoutParams(-1,-2));
     }
     private View drivers() {
         LinearLayout l=page("DRIVERS","Profiles only; F17 does not replace Android system drivers.");

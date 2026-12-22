@@ -2,6 +2,8 @@ package org.adars.xeo.emulator;
 import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -12,8 +14,17 @@ import com.f17recompiled.RuntimeBridge;
 /** F17's in-process Xenia surface; JNI expects this exact class name. */
 public final class EmulatorActivity extends WindowedAppActivity {
     public static final String EXTRA_TOUCH_CONTROLS = "f17.touch_controls";
+    public static final String EXTRA_OUTPUT_SCALER = "f17.output_scaler";
+    public static final String EXTRA_FSR_SHARPNESS = "f17.fsr_sharpness";
+    public static final String EXTRA_CAS_SHARPNESS = "f17.cas_sharpness";
+    public static final String EXTRA_OUTPUT_DITHER = "f17.output_dither";
     private native void nativeSetGamepadState(int buttons, int leftTrigger, int rightTrigger,
                                                int lx, int ly, int rx, int ry);
+    private native boolean nativeSetDisplayScaling(int effect, float fsrSharpness,
+                                                    float casSharpness, boolean dither);
+    private final Handler graphicsHandler = new Handler(Looper.getMainLooper());
+    private int graphicsApplyAttempts;
+    private final Runnable applyGraphicsRunnable = this::applyGraphicsSettings;
     private TouchControllerOverlay touchOverlay;
     @Override protected String getWindowedAppIdentifier() { return "xenia"; }
 
@@ -31,7 +42,31 @@ public final class EmulatorActivity extends WindowedAppActivity {
         root.addView(touchOverlay, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         setWindowSurfaceView(surface);
+        graphicsApplyAttempts = 0;
+        graphicsHandler.post(applyGraphicsRunnable);
         enterFullscreen();
+    }
+
+    private void applyGraphicsSettings() {
+        if (isFinishing() || isDestroyed()) return;
+        int effect = getIntent().getIntExtra(EXTRA_OUTPUT_SCALER, 1);
+        if (effect < 0 || effect > 2) effect = 1;
+        float fsrSharpness = getIntent().getFloatExtra(EXTRA_FSR_SHARPNESS, 0.2f);
+        float casSharpness = getIntent().getFloatExtra(EXTRA_CAS_SHARPNESS, 0.5f);
+        boolean dither = getIntent().getBooleanExtra(EXTRA_OUTPUT_DITHER, true);
+        if (nativeSetDisplayScaling(effect, fsrSharpness, casSharpness, dither)) {
+            graphicsApplyAttempts = 0;
+            return;
+        }
+        // Xenia creates the graphics presenter asynchronously after Activity
+        // initialization. Retry briefly on the UI thread; the presenter API is
+        // explicitly a UI-thread configuration API.
+        if (++graphicsApplyAttempts < 50) {
+            graphicsHandler.postDelayed(applyGraphicsRunnable, 100L);
+        } else {
+            android.util.Log.w("F17Runtime",
+                    "Display scaling settings could not be applied: presenter unavailable.");
+        }
     }
 
     @Override protected void onPause() {
@@ -123,6 +158,7 @@ public final class EmulatorActivity extends WindowedAppActivity {
                 .show();
     }
     @Override protected void onDestroy() {
+        graphicsHandler.removeCallbacks(applyGraphicsRunnable);
         if (touchOverlay != null) touchOverlay.releaseAllInputs();
         super.onDestroy();
         RuntimeBridge.closeGameFile();
