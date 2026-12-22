@@ -25,3 +25,35 @@ The Gradle wrapper scripts and wrapper JAR are from Gradle and are licensed unde
 ## User-supplied icon
 
 The FIFA 17 artwork used for the launcher icon was supplied by the project owner. EA/FIFA marks and artwork rights remain with their respective owners.
+
+
+## Tabler Icons
+
+Selected outline icons are adapted from the Tabler Icons SVG resources and converted to Android VectorDrawable XML for offline UI use:
+- device-gamepad-2.svg
+- device-desktop.svg
+- settings.svg
+- folder.svg
+
+Source: https://github.com/tabler/tabler-icons
+
+MIT License
+
+Copyright (c) 2020-2026 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

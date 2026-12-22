@@ -1,5 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="f17_black">#FF070707</color>
-    <color name="f17_yellow">#FFFFD900</color>
-</resources>
+<resources><color name="f17_black">#FF12191E</color><color name="f17_yellow">#FFFFD42A</color></resources>

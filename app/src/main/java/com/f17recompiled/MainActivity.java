@@ -10,11 +10,14 @@ import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,7 +41,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final String PREFS = "f17_settings";
     private static final String REPO = "https://github.com/worstpossibleuserlol/F17-Recompiled";
-    private static final int BG = 0xFF070707, PANEL = 0xFF111111, WHITE = 0xFFF4F4F4, MUTED = 0xFF929292;
+    private static final int BG = 0xFF12191E, PANEL = 0xFF202A30, WHITE = 0xFFF8F6EE, MUTED = 0xFFAAB4BA;
+    private static final int FIFA_YELLOW = 0xFFFFD42A;
     private static final String VERSION = "1.0.0-alpha";
     private SharedPreferences prefs;
     private FrameLayout host;
@@ -129,6 +133,7 @@ public class MainActivity extends Activity {
         View v;
         switch (name) {
             case "menu": v = menu(); break;
+            case "profiles": v = profiles(); break;
             case "library": v = library(); break;
             case "launch": v = launchPreflight(); break;
             case "save_data": v = saveData(); break;
@@ -154,64 +159,96 @@ public class MainActivity extends Activity {
         host.removeAllViews();
         host.addView(v, new FrameLayout.LayoutParams(-1, -1));
         v.setAlpha(0f); v.setTranslationY(dp(3));
-        v.animate().alpha(1f).translationY(0f).setDuration(prefs.getBoolean("motion", true) ? 150 : 0).start();
+        v.animate().alpha(1f).translationY(0f).setDuration(prefs.getBoolean("motion", true) ? 185 : 0).start();
     }
+
     private View home() {
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.HORIZONTAL); body.setPadding(dp(8), dp(8), dp(8), dp(3));
-        LinearLayout identity = new LinearLayout(this);
-        identity.setGravity(Gravity.CENTER); identity.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -1, .9f);
-        left.rightMargin = dp(20); body.addView(identity, left);
-        ImageView art = new ImageView(this); art.setImageResource(R.mipmap.ic_launcher);
-        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        identity.addView(art, new LinearLayout.LayoutParams(dp(150), dp(150)));
-        TextView title = text("FIFA 17", 25, WHITE, true); title.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2); tp.topMargin = dp(8);
-        identity.addView(title, tp);
-        TextView region = text("XBOX 360  ·  USA REGION", 10, MUTED, true);
-        region.setGravity(Gravity.CENTER); identity.addView(region);
-        TextView status = text(isoStatus(), 10, accent(), true);
-        status.setGravity(Gravity.CENTER); status.setPadding(dp(8), dp(8), dp(8), dp(8));
-        identity.addView(status);
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.VERTICAL); actions.setGravity(Gravity.CENTER_VERTICAL);
-        body.addView(actions, new LinearLayout.LayoutParams(0, -1, 1.1f));
-        boolean canLaunch = isoUri != null && isoAccessValid
-                && isoRegion == RuntimeBridge.Region.USA
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(7), dp(6), dp(7), dp(14));
+        FrameLayout hero = new FrameLayout(this);
+        hero.setBackground(panel(true)); hero.setClipToOutline(true);
+        ImageView backdrop = new ImageView(this); backdrop.setImageResource(R.drawable.f17_pitch_banner);
+        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        hero.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        View shade = new View(this); shade.setBackgroundColor(0x550A1115);
+        hero.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout copy = new LinearLayout(this); copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setGravity(Gravity.CENTER_VERTICAL); copy.setPadding(dp(17), dp(12), dp(118), dp(12));
+        hero.addView(copy, new FrameLayout.LayoutParams(-1, -1, Gravity.START));
+        TextView kicker = text("EA SPORTS  /  XBOX 360", 9, FIFA_YELLOW, true);
+        kicker.setLetterSpacing(.13f); copy.addView(kicker);
+        TextView title = text("FIFA 17", 31, WHITE, true); title.setLetterSpacing(.025f);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
+        titleLp.topMargin = dp(4); copy.addView(title, titleLp);
+        TextView edition = text("RECOMPILED FOR ANDROID", 9, 0xFFE4E9E8, true);
+        edition.setLetterSpacing(.11f);
+        LinearLayout.LayoutParams editionLp = new LinearLayout.LayoutParams(-1, -2);
+        editionLp.topMargin = dp(3); copy.addView(edition, editionLp);
+        ImageView cover = new ImageView(this); cover.setImageResource(R.mipmap.ic_launcher);
+        cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(dp(106), dp(106), Gravity.END | Gravity.CENTER_VERTICAL);
+        coverLp.rightMargin = dp(12); hero.addView(cover, coverLp);
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, dp(146));
+        heroLp.bottomMargin = dp(10); content.addView(hero, heroLp);
+
+        TextView status = text(isoStatus() + "   ·   " + (RuntimeBridge.isReady(this)
+                ? "RUNTIME DETECTED" : "RUNTIME CHECK REQUIRED"), 9, accent(), true);
+        status.setPadding(dp(5), dp(4), dp(5), dp(9)); status.setLetterSpacing(.045f);
+        content.addView(status);
+        section(content, "QUICK ACCESS");
+        boolean ready = isoUri != null && isoAccessValid && isoRegion == RuntimeBridge.Region.USA
                 && RuntimeBridge.isReady(this);
-        action(actions, "LAUNCH", canLaunch ? "Start FIFA 17" : launchBlockedReason(),
-                canLaunch, this::launchGame);
-        action(actions, "IMPORT ISO", "FIFA 17 Xbox 360 · USA .iso only", true, this::pickIso);
-        action(actions, "GAME LIBRARY", "View imported game and verification status", true, () -> showPage("library"));
-        action(actions, "MORE MENUS", "Controller, diagnostics, storage and more", true, () -> showPage("menu"));
-        action(actions, "SETTINGS", "Graphics, drivers, controllers, mods and more", true, () -> showPage("settings"));
-        action(actions, "ABOUT", "Project information and repository", true, () -> showPage("about"));
-        return body;
+        action(content, "LAUNCH FIFA 17", ready ? "Start the verified Xbox 360 game session" : launchBlockedReason(),
+                ready, this::launchGame);
+        action(content, "IMPORT GAME IMAGE", "Select your FIFA 17 Xbox 360 USA .iso", true, this::pickIso);
+        action(content, "GAME LIBRARY", "View imported game and verification status", true, () -> showPage("library"));
+        action(content, "ALL MENUS", "Browse controls, graphics, saves, diagnostics and more", true, () -> showPage("menu"));
+        action(content, "SETTINGS", "Configure supported runtime and interface options", true, () -> showPage("settings"));
+        section(content, "PROJECT");
+        action(content, "ABOUT & CREDITS", "Version, GitHub sources and third-party notices", true, () -> showPage("about"));
+        return scroll(content);
     }
+
+
     private void action(LinearLayout parent, String title, String detail, boolean enabled, Runnable click) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(12), dp(7), dp(12), dp(7));
-        row.setBackground(panel(enabled));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 0, 1); p.bottomMargin = dp(6);
-        parent.addView(row, p);
-        View bar = new View(this); bar.setBackgroundColor(enabled ? accent() : 0xFF363636);
-        row.addView(bar, new LinearLayout.LayoutParams(dp(3), -1));
+        LinearLayout item = new LinearLayout(this); item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(12), dp(10), dp(12), dp(10)); item.setMinimumHeight(dp(64));
+        item.setBackground(ripple(panel(enabled)));
+        LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+        itemLp.bottomMargin = dp(7); parent.addView(item, itemLp);
+        View stripe = new View(this); stripe.setBackgroundColor(enabled ? accent() : 0xFF687078);
+        item.addView(stripe, new LinearLayout.LayoutParams(dp(3), dp(38)));
+        int iconResource = title.contains("CONTROLLER") ? R.drawable.ic_menu_gamepad
+                : title.contains("IMAGE") || title.contains("LIBRARY") ? R.drawable.ic_menu_folder
+                : title.contains("SETTINGS") || title.contains("MENUS") ? R.drawable.ic_menu_settings
+                : R.drawable.ic_menu_display;
+        ImageView icon = new ImageView(this); icon.setImageResource(iconResource);
+        icon.setColorFilter(enabled ? accent() : MUTED);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(23), dp(23));
+        iconLp.leftMargin = dp(11); iconLp.rightMargin = dp(10); item.addView(icon, iconLp);
         LinearLayout labels = new LinearLayout(this); labels.setOrientation(LinearLayout.VERTICAL);
-        labels.setPadding(dp(12), 0, 0, 0);
-        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        labels.addView(text(title, 14, enabled ? WHITE : 0xFF777777, true));
-        TextView sub = text(detail, 10, MUTED, false); sub.setMaxLines(1); labels.addView(sub);
-        row.addView(text(enabled ? "›" : "—", 22, enabled ? accent() : 0xFF666666, false));
-        if (enabled) row.setOnClickListener(v -> click.run()); else row.setEnabled(false);
+        item.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        labels.addView(text(title, 12, enabled ? WHITE : MUTED, true));
+        TextView sub = text(detail, 9, MUTED, false); sub.setMaxLines(2);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(-1, -2);
+        subLp.topMargin = dp(3); labels.addView(sub, subLp);
+        item.addView(text(enabled ? "›" : "—", 21, enabled ? accent() : MUTED, false));
+        item.setFocusable(enabled);
+        if (enabled) item.setOnClickListener(v -> {
+            if (prefs.getBoolean("haptics", true)) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            click.run();
+        }); else item.setEnabled(false);
     }
+
     private View settings() {
         LinearLayout l = page("SETTINGS", "Runtime and device configuration.");
-        row(l,"DISPLAY & GRAPHICS","Game resolution, VSync and aspect ratio",()->showPage("graphics"));
+        row(l,"DISPLAY & GRAPHICS","Internal resolution and native game output",()->showPage("graphics"));
         row(l,"LOSSLESS-STYLE SCALING","FidelityFX FSR upscaling and CAS sharpening",()->showPage("scaling"));
         row(l,"FRAME GENERATION","Unavailable in the current Android runtime",()->showPage("framegen"));
         row(l,"DRIVERS","Vulkan detection and user driver profiles",()->showPage("drivers"));
-        row(l,"PERFORMANCE","CPU workers, shader cache and performance overlay",()->showPage("performance"));
+        row(l,"PERFORMANCE PROFILES","Resolution and FSR/CAS presets",()->showPage("profiles"));
+        row(l,"PERFORMANCE","Connected runtime status and cache limits",()->showPage("performance"));
         row(l,"CONTROLS","Gamepad, touchscreen and vibration",()->showPage("controls"));
         row(l,"AUDIO","Output mode, latency and volume",()->showPage("audio"));
         row(l,"STORAGE","ISO access, imported files and cache",()->showPage("storage"));
@@ -238,7 +275,8 @@ public class MainActivity extends Activity {
         row(l,"DISPLAY & GRAPHICS","Resolution, FPS cap and VSync",()->showPage("graphics"));
         row(l,"SCALING","FSR and CAS output filters",()->showPage("scaling"));
         row(l,"FRAME GENERATION","Runtime support status",()->showPage("framegen"));
-        row(l,"PERFORMANCE","Frame pacing and runtime limits",()->showPage("performance"));
+        row(l,"PERFORMANCE PROFILES","Presets for supported resolution and output scaling",()->showPage("profiles"));
+        row(l,"PERFORMANCE","Runtime-aware performance and cache status",()->showPage("performance"));
         row(l,"AUDIO","Audio integration status",()->showPage("audio"));
         row(l,"DRIVERS","Vulkan capability and profile storage",()->showPage("drivers"));
         row(l,"STORAGE","ISO permission and temporary cache",()->showPage("storage"));
@@ -329,21 +367,23 @@ public class MainActivity extends Activity {
         return scroll(l);
     }
 
+
+
     private View graphics() {
-        LinearLayout l=page("DISPLAY & GRAPHICS","Game output settings for the Xenia Vulkan runtime.");
-        section(l,"GAME RENDERING");
+        LinearLayout l=page("DISPLAY & GRAPHICS","Rendering and frame pacing settings passed to Xenia at launch.");
+        section(l,"RENDERING");
         choice(l,"INTERNAL RESOLUTION","internal_resolution",
                 new String[]{"640 × 480","800 × 600","1024 × 768","1280 × 720",
                         "1360 × 768","1440 × 900","1680 × 1050","1920 × 1080"},3);
-        choice(l,"FPS CAP","fps",new String[]{"30 FPS","60 FPS"},0);
-        toggle(l,"VSYNC","vsync",true);
-        section(l,"SCREEN");
-        choice(l,"ASPECT RATIO","ratio",new String[]{"Auto","16:9","16:10","Stretch"},0);
-        row(l,"UPSCALE & SHARPEN","FidelityFX output scaling options",()->showPage("scaling"));
-        row(l,"FRAME GENERATION","Not supported by this Xenia Android backend",()->showPage("framegen"));
-        note(l,"Lower internal resolutions can reduce GPU load. FSR and CAS affect the final image after the game renders.");
+        row(l,"UPSCALE & SHARPEN","FidelityFX FSR and CAS output filters",()->showPage("scaling"));
+        row(l,"PERFORMANCE PROFILES","Use a preset for supported resolution and scaling settings",()->showPage("profiles"));
+        section(l,"FRAME PACING");
+        choice(l,"FPS LIMIT","fps",new String[]{"30 FPS","60 FPS"},0);
+        toggle(l,"V-SYNC","vsync",true);
+        note(l,"Resolution, the 30/60 FPS selection and VSync are passed into Xenia's configuration bundle. Aspect-ratio overrides are not exposed because the current bridge does not map them.");
         return scroll(l);
     }
+
     private View scaling() {
         LinearLayout l=page("LOSSLESS-STYLE SCALING","Native Vulkan output upscaling and sharpening.");
         section(l,"OUTPUT FILTER");
@@ -392,18 +432,44 @@ public class MainActivity extends Activity {
         note(l,"F17 does not replace Android system drivers and does not install native .so files. The current runtime bridge does not apply third-party driver profiles.");
         return scroll(l);
     }
-    private View performance() {
-        LinearLayout l=page("PERFORMANCE","Frame pacing settings currently connected to Xenia.");
-        row(l,"FRAME RATE LIMIT",prefs.getInt("fps",0)==0?"30 FPS":"60 FPS",()->showPage("graphics"));
-        row(l,"V-SYNC",prefs.getBoolean("vsync",true)?"ON":"OFF",()->showPage("graphics"));
-        toggle(l,"KEEP SCREEN AWAKE","keep_awake",true);
-        section(l,"NOT EXPOSED BY THE CURRENT RUNTIME BRIDGE");
-        row(l,"CPU WORKER COUNT","Xenia controls its worker threads internally",()->{});
-        row(l,"PERFORMANCE OVERLAY","Live FPS / frametime overlay is not implemented",()->{});
-        row(l,"SHADER CACHE TUNING","No safe cache controls are exposed yet",()->showPage("shader_cache"));
-        note(l,"FPS limit, VSync and internal resolution are passed to the runtime. Real frame pacing still needs in-game device testing.");
+
+    private View profiles() {
+        LinearLayout l=page("PERFORMANCE PROFILES","Presets only change settings the native bridge actually consumes.");
+        section(l,"QUICK PRESETS");
+        row(l,"PERFORMANCE","1024 × 768 · FSR balanced · lower internal resolution",()->applyProfile("PERFORMANCE",2,1,1,1));
+        row(l,"BALANCED","1280 × 720 · FSR balanced · general starting point",()->applyProfile("BALANCED",3,1,1,2));
+        row(l,"QUALITY","1440 × 900 · FSR output · higher internal resolution",()->applyProfile("QUALITY",5,1,2,2));
+        row(l,"NATIVE 720P","1280 × 720 · spatial scaler disabled",()->applyProfile("NATIVE 720P",3,0,1,0));
+        row(l,"CURRENT SETTINGS",profileName(),()->info("Current profile",profileName()+"\nThese settings apply the next time FIFA 17 is launched."));
+        note(l,"Profiles do not overclock the phone, unlock a frame rate, promise a performance result or enable frame generation. Device performance and thermal behaviour still require gameplay testing.");
         return scroll(l);
     }
+    private void applyProfile(String name,int resolution,int scaler,int fsr,int cas) {
+        prefs.edit().putInt("internal_resolution",resolution).putInt("output_scaler",scaler)
+                .putInt("fsr_sharpness",fsr).putInt("cas_sharpness",cas).apply();
+        Toast.makeText(this,name+" preset saved · applies next launch",Toast.LENGTH_SHORT).show();
+        showPage("profiles");
+    }
+    private String profileName() {
+        int r=prefs.getInt("internal_resolution",3),sc=prefs.getInt("output_scaler",1);
+        int f=prefs.getInt("fsr_sharpness",1),c=prefs.getInt("cas_sharpness",2);
+        if(r==2&&sc==1&&f==1&&c==1)return "PERFORMANCE";
+        if(r==3&&sc==1&&f==1&&c==2)return "BALANCED";
+        if(r==5&&sc==1&&f==2&&c==2)return "QUALITY";
+        if(r==3&&sc==0&&c==0)return "NATIVE 720P";
+        return "CUSTOM";
+    }
+
+    private View performance() {
+        LinearLayout l=page("PERFORMANCE","Runtime-aware launch profiles and device behaviour.");
+        row(l,"PERFORMANCE PROFILES",profileName(),()->showPage("profiles"));
+        toggle(l,"KEEP SCREEN AWAKE","keep_awake",true);
+        row(l,"SHADER CACHE","Read-only status and current runtime limitations",()->showPage("shader_cache"));
+        row(l,"DIAGNOSTICS","Device, Vulkan, runtime and controller information",()->showPage("diagnostics"));
+        note(l,"Keep Screen Awake is applied as an Android window flag. CPU worker count, live FPS/frametime overlay and shader-cache tuning are not exposed as active runtime controls.");
+        return scroll(l);
+    }
+
     private View controls() {
         LinearLayout l=page("CONTROLS","Input preferences for a compatible game session.");
         toggle(l,"TOUCH CONTROLS","touch",true);
@@ -470,18 +536,21 @@ public class MainActivity extends Activity {
         row(l,"COPY DIAGNOSTIC REPORT","Copy device and runtime information",this::copyDiagnostics);
         return scroll(l);
     }
+
     private View customize() {
-        LinearLayout l=page("CUSTOMIZE","Matte black surfaces, clean white type and F17 yellow.");
-        choice(l,"SURFACE","theme",new String[]{"Matte Black","Graphite"},0);
+        LinearLayout l=page("CUSTOMIZE","FIFA-inspired graphite, pitch green and signature yellow.");
+        choice(l,"SURFACE","theme",new String[]{"FIFA Graphite","Pitch Green"},0);
         choice(l,"ACCENT COLOUR","accent",new String[]{"White","F17 Yellow","Amber"},1);
         choice(l,"LAYOUT DENSITY","density",new String[]{"Comfortable","Compact"},0);
-        choice(l,"BUTTON SHAPE","shape",new String[]{"Square","Slightly rounded"},1);
+        choice(l,"BUTTON SHAPE","shape",new String[]{"Square","Soft rounded"},1);
         toggle(l,"MENU ANIMATIONS","motion",true);
         toggle(l,"LARGER INTERFACE TEXT","large_text",false);
+        toggle(l,"HAPTIC FEEDBACK","haptics",true);
         choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open menu","Resume last game"},0);
         row(l,"RESTORE DEFAULTS","Reset settings; keep ISO and imported mods",this::restoreDefaults);
         return scroll(l);
     }
+
     private View about() {
         LinearLayout l=page("ABOUT","An independent Android project.");
         row(l,"APP NAME","F17 Recompiled",()->{});
@@ -491,34 +560,49 @@ public class MainActivity extends Activity {
         note(l,"F17 Recompiled is not affiliated with or endorsed by EA, Microsoft or Xbox. FIFA and Xbox trademarks belong to their respective owners. Use legally obtained game files and mods you have permission to use.");
         return scroll(l);
     }
+
     private LinearLayout page(String title,String subtitle) {
-        LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(8),dp(7),dp(8),dp(4));
-        LinearLayout heading=new LinearLayout(this); heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView h=text(title,18,WHITE,true); h.setLetterSpacing(.04f);
+        LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(8),dp(7),dp(8),dp(5));
+        LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView h=text(title,17,WHITE,true);h.setLetterSpacing(.035f);
         heading.addView(h,new LinearLayout.LayoutParams(0,-2,1));
-        if(!"home".equals(page)) {
-            TextView back=text("‹  BACK",10,accent(),true);
-            back.setPadding(dp(12),dp(8),dp(12),dp(8));
-            back.setBackground(panel(true));
-            back.setOnClickListener(v->navigateBack());
-            heading.addView(back);
+        if(!"home".equals(page)){
+            TextView back=text("‹  BACK",10,accent(),true);back.setPadding(dp(12),dp(8),dp(12),dp(8));
+            back.setBackground(ripple(panel(true)));back.setOnClickListener(v->{
+                if(prefs.getBoolean("haptics",true))v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                navigateBack();
+            });heading.addView(back);
         }
-        l.addView(heading);
-        TextView s=text(subtitle,10,MUTED,false); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.topMargin=dp(5);p.bottomMargin=dp(10);l.addView(s,p);return l;
+        l.addView(heading);TextView sub=text(subtitle,9,MUTED,false);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);p.bottomMargin=dp(10);l.addView(sub,p);
+        return l;
     }
+
+
     private View scroll(LinearLayout content) {
-        ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setClipToPadding(false);
-        s.addView(content,new ScrollView.LayoutParams(-1,-2));return s;
+        ScrollView v=new ScrollView(this);v.setFillViewport(true);v.setClipToPadding(false);
+        v.setSmoothScrollingEnabled(true);v.setVerticalScrollBarEnabled(true);v.setScrollbarFadingEnabled(true);
+        v.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);v.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        v.setBackgroundColor(BG);v.addView(content,new ScrollView.LayoutParams(-1,-2));return v;
     }
+
+
     private void row(LinearLayout parent,String title,String detail,Runnable click) {
         LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.VERTICAL);
-        r.setPadding(dp(12),dp(prefs.getInt("density",0)==1?7:10),dp(12),dp(9));r.setBackground(panel(true));
+        r.setPadding(dp(12),dp(prefs.getInt("density",0)==1?7:10),dp(12),dp(10));r.setMinimumHeight(dp(52));
+        r.setBackground(ripple(panel(true)));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);parent.addView(r,p);
-        r.addView(text(title,12,WHITE,true));TextView d=text(detail,10,MUTED,false);
-        LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,-2);dp.topMargin=dp(2);r.addView(d,dp);
-        r.setOnClickListener(v->click.run());
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(text(title,11,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(text("›",18,accent(),false));r.addView(header);
+        TextView d=text(detail,9,MUTED,false);d.setMaxLines(2);
+        LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,-2);dp.topMargin=dp(3);r.addView(d,dp);
+        r.setFocusable(true);r.setOnClickListener(v->{
+            if(prefs.getBoolean("haptics",true))v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            click.run();
+        });
     }
+
     private void note(LinearLayout l,String message) {
         TextView t=text(message,10,MUTED,false);t.setPadding(dp(5),dp(8),dp(5),dp(10));l.addView(t);
     }
@@ -901,19 +985,20 @@ public class MainActivity extends Activity {
                     showPage("customize");
                 }).show();
     }
+
     private int accent() {
-        switch(prefs.getInt("accent",1)){
-            case 0:return 0xFFF1F1F1;
-            case 2:return 0xFFFFB52E;
-            default:return 0xFFFFD21F;
-        }
+        switch(prefs.getInt("accent",1)){case 0:return 0xFFF1F2EC;case 2:return 0xFFFFAC36;default:return FIFA_YELLOW;}
     }
     private GradientDrawable panel(boolean enabled) {
         GradientDrawable d=new GradientDrawable();
-        d.setColor(prefs.getInt("theme",0)==1?0xFF161616:PANEL);
-        d.setCornerRadius(dp(prefs.getInt("shape",1)==0?0:4));
-        d.setStroke(dp(1),enabled?0xFF303030:0xFF222222);return d;
+        d.setColor(prefs.getInt("theme",0)==1?0xFF1C3029:PANEL);
+        d.setCornerRadius(dp(prefs.getInt("shape",1)==0?3:9));
+        d.setStroke(dp(1),enabled?0xFF3A474D:0xFF2C373D);return d;
     }
+    private RippleDrawable ripple(GradientDrawable background) {
+        return new RippleDrawable(ColorStateList.valueOf(0x55FFD42A),background,null);
+    }
+
     private TextView text(String s,int size,int colour,boolean bold) {
         TextView t=new TextView(this);t.setText(s);t.setTextSize(size*(prefs!=null && prefs.getBoolean("large_text",false)?1.12f:1.0f));t.setTextColor(colour);
         t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));

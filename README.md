@@ -8,6 +8,16 @@
 - Game Library, Launch & Compatibility, Controller & Input, Display & Graphics, Scaling, Performance, Audio, Drivers, Storage, Mods, Save Data, Shader Cache, Diagnostics, Updates, Accessibility, Help and About.
 - About remains at the bottom of the menu.
 
+## Updated dashboard and menu system
+
+The home screen is now a scrollable FIFA-style dashboard with a pitch banner, FIFA 17 artwork, quick launch/import/library actions and a shortcut to the full menu directory. The **About** page remains the final item in the scrollable All Menus list.
+
+The UI uses graphite and pitch-green surfaces with FIFA-yellow accents, Tabler outline icons, rounded cards, ripple feedback, smooth scrolling, page transitions and optional haptics. Theme, density, accent, motion and button shape remain customizable.
+
+Performance Profiles apply presets only to the settings passed through RuntimeBridge: internal resolution, output scaler and FSR/CAS sharpness. FPS limit, VSync and Keep Screen Awake remain available because the current runtime integration maps them. Aspect-ratio overrides are not exposed because they are not mapped.
+
+See [docs/UI_AND_FEATURES.md](docs/UI_AND_FEATURES.md) for the runtime capability matrix. Frame generation and save states are unavailable; imported mods can be selected but are not mounted by Xenia.
+
 ## Game import and launch
 - Android document picker with persistent read permission; the original ISO is opened read-only and is not copied.
 - Launch gate checks the Xbox 360 XDVDFS/XEX metadata for FIFA 17 title ID `0x454109F4` and NTSC-U region `0x000000FF`.
