@@ -89,6 +89,8 @@ public class TouchControllerOverlay extends View {
     // Multi-touch tracking Pointer IDs
     private int mLeftStickPointerId = -1;
     private int mRightStickPointerId = -1;
+    private int mLeftThumbPointerId = -1;
+    private int mRightThumbPointerId = -1;
     private int mDpadPointerId = -1;
 
     public TouchControllerOverlay(final Context context) {
@@ -109,7 +111,10 @@ public class TouchControllerOverlay extends View {
     private void resetInputState() {
         mLeftStickPointerId = -1;
         mRightStickPointerId = -1;
+        mLeftThumbPointerId = -1;
+        mRightThumbPointerId = -1;
         mDpadPointerId = -1;
+        mEditPointerId = -1;
         mLeftStickTrackX = 0;
         mLeftStickTrackY = 0;
         mRightStickTrackX = 0;
@@ -174,13 +179,35 @@ public class TouchControllerOverlay extends View {
         editor.commit();
     }
 
+    public static void resetSavedLayout(final Context context) {
+        if (context == null) return;
+        final SharedPreferences.Editor editor = context
+                .getSharedPreferences("TouchController", Context.MODE_PRIVATE).edit()
+                .remove("leftX").remove("leftY").remove("leftScale")
+                .remove("rightX").remove("rightY").remove("rightScale")
+                .remove("middleX").remove("middleY").remove("middleScale")
+                .remove("opacity");
+        for (int i = 0; i < CONTROL_COUNT; i++) {
+            editor.remove("controlX" + i);
+            editor.remove("controlY" + i);
+        }
+        editor.apply();
+    }
+
     public void setOnControllerInputListener(final OnControllerInputListener listener) {
         mInputListener = listener;
     }
 
     public void setControlsVisible(final boolean visible) {
         mControlsVisible = visible;
-        if (!visible) resetInputState();
+        if (!visible) releaseAllInputs();
+        invalidate();
+    }
+
+    public void releaseAllInputs() {
+        if (mEditMode && mSelectedControl >= 0) saveLayoutSettings();
+        mEditMode = false;
+        resetInputState();
         invalidate();
     }
 
@@ -247,8 +274,14 @@ public class TouchControllerOverlay extends View {
         setPaintColor(Color.WHITE);
         canvas.drawCircle(stickX, stickY, baseRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        setPaintColor(Color.argb(100, 255, 255, 255));
+        setPaintColor((mButtonsState & LEFT_THUMB) != 0
+                ? Color.argb(210, 80, 170, 255) : Color.argb(100, 255, 255, 255));
         canvas.drawCircle(stickX + mLeftStickTrackX, stickY - mLeftStickTrackY, baseRadius * 0.4f, mPaint);
+        mPaint.setTextAlign(Paint.Align.CENTER);
+        mPaint.setTextSize(baseRadius * 0.25f);
+        setPaintColor(Color.WHITE);
+        canvas.drawText("L3", stickX, stickY + baseRadius * 0.78f, mPaint);
+        mPaint.setTextAlign(Paint.Align.LEFT);
 
         // --- D-Pad ---
         final float dcx = controlX(C_DPAD, getWidth());
@@ -289,8 +322,14 @@ public class TouchControllerOverlay extends View {
         setPaintColor(Color.WHITE);
         canvas.drawCircle(rcx, rcy, baseRadius, mPaint);
         mPaint.setStyle(Paint.Style.FILL);
-        setPaintColor(Color.argb(100, 255, 255, 255));
+        setPaintColor((mButtonsState & RIGHT_THUMB) != 0
+                ? Color.argb(210, 80, 170, 255) : Color.argb(100, 255, 255, 255));
         canvas.drawCircle(rcx + mRightStickTrackX, rcy - mRightStickTrackY, baseRadius * 0.4f, mPaint);
+        mPaint.setTextAlign(Paint.Align.CENTER);
+        mPaint.setTextSize(baseRadius * 0.25f);
+        setPaintColor(Color.WHITE);
+        canvas.drawText("R3", rcx, rcy + baseRadius * 0.78f, mPaint);
+        mPaint.setTextAlign(Paint.Align.LEFT);
 
         // --- Action Buttons A, B, X, Y ---
         final float buttonRadius = baseRadius * 0.35f;
@@ -569,16 +608,25 @@ public class TouchControllerOverlay extends View {
             final boolean overDpad = Math.hypot(tx - dpadX, ty - dpadY) <= dpadRadius;
             if (overDpad) {
                 if (mDpadPointerId == -1) mDpadPointerId = pointerId;
-            } else if (mLeftStickPointerId == -1
-                    && Math.hypot(tx - leftStickX, ty - leftStickY) <= leftBaseRadius) {
-                // Match the visible stick ring; don't capture nearby controls.
-                mLeftStickPointerId = pointerId;
+            } else {
+                final float leftDistance = (float) Math.hypot(tx - leftStickX, ty - leftStickY);
+                if (leftDistance <= leftBaseRadius) {
+                    if (leftDistance <= leftBaseRadius * 0.36f && mLeftThumbPointerId == -1) {
+                        mLeftThumbPointerId = pointerId;
+                    } else if (mLeftStickPointerId == -1) {
+                        mLeftStickPointerId = pointerId;
+                    }
+                }
             }
 
-            // Move the right stick farther from the X button and keep its
-            // capture radius equal to the visible stick ring.
-            if (mRightStickPointerId == -1) {
-                if (Math.hypot(tx - rightStickX, ty - rightStickY) <= rightBaseRadius) {
+            // The inner stick area is the L3/R3 click region; the rest of the
+            // visible stick ring controls the analog axis. A click pointer can
+            // still move the stick, matching a physical stick-click while aimed.
+            final float rightDistance = (float) Math.hypot(tx - rightStickX, ty - rightStickY);
+            if (rightDistance <= rightBaseRadius) {
+                if (rightDistance <= rightBaseRadius * 0.36f && mRightThumbPointerId == -1) {
+                    mRightThumbPointerId = pointerId;
+                } else if (mRightStickPointerId == -1) {
                     mRightStickPointerId = pointerId;
                 }
             }
@@ -589,21 +637,23 @@ public class TouchControllerOverlay extends View {
             final int activeIndex = event.getActionIndex();
             final int pointerId = event.getPointerId(activeIndex);
 
+            if (pointerId == mLeftThumbPointerId) mLeftThumbPointerId = -1;
+            if (pointerId == mRightThumbPointerId) mRightThumbPointerId = -1;
             if (pointerId == mLeftStickPointerId) {
                 mLeftStickPointerId = -1;
                 mLeftStickTrackX = 0;
                 mLeftStickTrackY = 0;
                 mLX = 0;
                 mLY = 0;
-            } else if (pointerId == mRightStickPointerId) {
+            }
+            if (pointerId == mRightStickPointerId) {
                 mRightStickPointerId = -1;
                 mRightStickTrackX = 0;
                 mRightStickTrackY = 0;
                 mRX = 0;
                 mRY = 0;
-            } else if (pointerId == mDpadPointerId) {
-                mDpadPointerId = -1;
             }
+            if (pointerId == mDpadPointerId) mDpadPointerId = -1;
         }
 
         // Reset touch tracking button/triggers states for non-joystick buttons
@@ -623,8 +673,12 @@ public class TouchControllerOverlay extends View {
             final float tx = event.getX(i);
             final float ty = event.getY(i);
 
+            // L3 is held while its pointer is down; the same pointer also
+            // continues to drive the analog left stick.
+            if (pointerId == mLeftThumbPointerId) newButtons |= LEFT_THUMB;
+
             // Update Left Joystick if locked
-            if (pointerId == mLeftStickPointerId) {
+            if (pointerId == mLeftStickPointerId || pointerId == mLeftThumbPointerId) {
                 float dx = tx - leftStickX;
                 float dy = leftStickY - ty;
                 float dist = (float) Math.hypot(dx, dy);
@@ -639,8 +693,10 @@ public class TouchControllerOverlay extends View {
                 continue;
             }
 
+            if (pointerId == mRightThumbPointerId) newButtons |= RIGHT_THUMB;
+
             // Update Right Joystick if locked
-            if (pointerId == mRightStickPointerId) {
+            if (pointerId == mRightStickPointerId || pointerId == mRightThumbPointerId) {
                 float dx = tx - rightStickX;
                 float dy = rightStickY - ty;
                 float dist = (float) Math.hypot(dx, dy);
@@ -706,29 +762,55 @@ public class TouchControllerOverlay extends View {
     }
 
     private void handleEditModeTouch(final MotionEvent event, final int action, final int w, final int h) {
-        final float tx = event.getX();
-        final float ty = event.getY();
-        final boolean doneHit = tx >= w - 150f && tx <= w - 24f && ty >= 24f && ty <= 78f;
-
         if (action == MotionEvent.ACTION_DOWN) {
+            final int index = event.getActionIndex();
+            mEditPointerId = event.getPointerId(index);
+            final float tx = event.getX(index);
+            final float ty = event.getY(index);
+            final boolean doneHit = tx >= w - 150f && tx <= w - 24f && ty >= 24f && ty <= 78f;
             mSelectedControl = doneHit ? -2 : findControl(tx, ty, w, h);
             mDragLastX = tx;
             mDragLastY = ty;
-        } else if (action == MotionEvent.ACTION_MOVE && mSelectedControl >= 0
-                && event.getPointerCount() == 1) {
-            final float radius = controlRadius(mSelectedControl);
-            final float targetX = Math.max(radius, Math.min(w - radius,
-                    controlX(mSelectedControl, w) + tx - mDragLastX));
-            final float targetY = Math.max(radius, Math.min(h - radius,
-                    controlY(mSelectedControl, h) + ty - mDragLastY));
-            mControlOffsetX[mSelectedControl] =
-                    (targetX - baseControlX(mSelectedControl, w)) / w;
-            mControlOffsetY[mSelectedControl] =
-                    (targetY - baseControlY(mSelectedControl, h)) / h;
-            mDragLastX = tx;
-            mDragLastY = ty;
-            invalidate();
-        } else if (action == MotionEvent.ACTION_UP) {
+            mEditGestureMoved = false;
+            return;
+        }
+
+        // Keep the original finger locked to one control. Extra fingers must
+        // never steal the selection or move a second control accidentally.
+        if (action == MotionEvent.ACTION_MOVE && mEditPointerId != -1) {
+            final int index = event.findPointerIndex(mEditPointerId);
+            if (index < 0) {
+                if (mSelectedControl >= 0) saveLayoutSettings();
+                mSelectedControl = -1;
+                mEditPointerId = -1;
+                invalidate();
+                return;
+            }
+            if (mSelectedControl >= 0) {
+                final float tx = event.getX(index);
+                final float ty = event.getY(index);
+                final float dx = tx - mDragLastX;
+                final float dy = ty - mDragLastY;
+                if (dx != 0f || dy != 0f) mEditGestureMoved = true;
+                final float radius = controlRadius(mSelectedControl);
+                final float targetX = Math.max(radius, Math.min(w - radius,
+                        controlX(mSelectedControl, w) + dx));
+                final float targetY = Math.max(radius, Math.min(h - radius,
+                        controlY(mSelectedControl, h) + dy));
+                mControlOffsetX[mSelectedControl] =
+                        (targetX - baseControlX(mSelectedControl, w)) / w;
+                mControlOffsetY[mSelectedControl] =
+                        (targetY - baseControlY(mSelectedControl, h)) / h;
+                invalidate();
+            }
+            mDragLastX = event.getX(index);
+            mDragLastY = event.getY(index);
+            return;
+        }
+
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+            final int index = event.getActionIndex();
+            if (mEditPointerId == -1 || event.getPointerId(index) != mEditPointerId) return;
             if (mSelectedControl == -2) {
                 mEditMode = false;
                 saveLayoutSettings();
@@ -736,6 +818,8 @@ public class TouchControllerOverlay extends View {
                 saveLayoutSettings();
             }
             mSelectedControl = -1;
+            mEditPointerId = -1;
+            mEditGestureMoved = false;
             invalidate();
         }
     }

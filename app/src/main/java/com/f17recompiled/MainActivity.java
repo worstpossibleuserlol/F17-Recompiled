@@ -221,12 +221,17 @@ public class MainActivity extends Activity {
     }
     private View controls() {
         LinearLayout l=page("CONTROLS","Input preferences for a compatible game session.");
-        toggle(l,"GAMEPAD INPUT","gamepad",true);
         toggle(l,"TOUCH CONTROLS","touch",true);
-        toggle(l,"VIBRATION","vibration",false);
-        choice(l,"CONTROL PRESET","control_preset",new String[]{"Xbox 360","Compact","Custom"},0);
-        row(l,"CUSTOMIZE TOUCH LAYOUT","Move each Xbox 360 control and save its position",()->info("Customize touch gamepad","During gameplay, double-tap the Guide control. Drag any individual control, then tap Done in the upper-right. Each position is saved automatically."));
-        row(l,"BUTTON MAPPING","Button-function remapping requires runtime support",()->info("Button mapping","The on-screen Xbox 360 controls send their matching button and stick inputs. Changing which game action each button represents depends on runtime remapping support."));
+        row(l,"CUSTOMIZE TOUCH LAYOUT","Move and save each Xbox 360 control",()->info("Customize touch gamepad","During gameplay, double-tap the Guide button. Drag a control to move it, then tap Done in the upper-right. Positions are saved automatically."));
+        row(l,"RESET TOUCH LAYOUT","Restore the original Xbox 360 button positions",()->new AlertDialog.Builder(this)
+                .setTitle("Reset touch layout?")
+                .setMessage("All custom button positions will return to their default locations.")
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("RESET",(d,w)->{
+                    org.adars.xeo.emulator.TouchControllerOverlay.resetSavedLayout(this);
+                    Toast.makeText(this,"Touch layout reset",Toast.LENGTH_SHORT).show();
+                    showPage("controls");
+                }).show());
         return scroll(l);
     }
     private View audio() {

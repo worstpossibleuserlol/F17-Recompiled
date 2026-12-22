@@ -71,7 +71,12 @@ jobs:
             echo "Pinned Xenia source has no supported shader build entry point." >&2
             exit 1
           fi
+          # Force a complete regeneration: xenia-build's timestamp shortcut can
+          # otherwise mistake checkout-created empty bytecode folders for valid headers.
+          rm -rf src/xenia/gpu/shaders/bytecode/vulkan_spirv
+          rm -rf src/xenia/ui/shaders/bytecode/vulkan_spirv
           python3 "xenia-upstream/$XENIA_BUILD_TOOL" buildshaders --target spirv
+          python3 "$GITHUB_WORKSPACE/scripts/verify_vulkan_shader_headers.py"
       - name: Build debug APK with native runtime
         run: |
           export CMAKE_BUILD_PARALLEL_LEVEL=2

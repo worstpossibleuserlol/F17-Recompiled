@@ -13,6 +13,7 @@ public final class EmulatorActivity extends WindowedAppActivity {
     public static final String EXTRA_TOUCH_CONTROLS = "f17.touch_controls";
     private native void nativeSetGamepadState(int buttons, int leftTrigger, int rightTrigger,
                                                int lx, int ly, int rx, int ry);
+    private TouchControllerOverlay touchOverlay;
     @Override protected String getWindowedAppIdentifier() { return "xenia"; }
 
     @Override protected void onCreate(Bundle state) {
@@ -22,14 +23,19 @@ public final class EmulatorActivity extends WindowedAppActivity {
         root.setBackgroundColor(Color.BLACK);
         WindowSurfaceView surface = new WindowSurfaceView(this);
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
-        TouchControllerOverlay overlay = new TouchControllerOverlay(this);
-        overlay.setOnControllerInputListener((buttons, lt, rt, lx, ly, rx, ry) ->
+        touchOverlay = new TouchControllerOverlay(this);
+        touchOverlay.setOnControllerInputListener((buttons, lt, rt, lx, ly, rx, ry) ->
                 nativeSetGamepadState(buttons, lt, rt, lx, ly, rx, ry));
-        overlay.setControlsVisible(getIntent().getBooleanExtra(EXTRA_TOUCH_CONTROLS, true));
-        root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        touchOverlay.setControlsVisible(getIntent().getBooleanExtra(EXTRA_TOUCH_CONTROLS, true));
+        root.addView(touchOverlay, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         setWindowSurfaceView(surface);
         enterFullscreen();
+    }
+
+    @Override protected void onPause() {
+        if (touchOverlay != null) touchOverlay.releaseAllInputs();
+        super.onPause();
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -62,6 +68,7 @@ public final class EmulatorActivity extends WindowedAppActivity {
                 }).show();
     }
     @Override protected void onDestroy() {
+        if (touchOverlay != null) touchOverlay.releaseAllInputs();
         super.onDestroy();
         RuntimeBridge.closeGameFile();
     }
