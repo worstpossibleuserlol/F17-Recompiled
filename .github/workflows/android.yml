@@ -51,8 +51,7 @@ jobs:
       - name: Prepare pinned Xeo / Xenia sources
         run: |
           test -f runtime/xeo/app/src/main/cpp/CMakeLists.txt
-          # Initialize Xeo's nested Xenia gitlink, then advance it to the
-          # newer revision compatible with the Android adaptation sources.
+          # Keep Xenia on the exact gitlink expected by Xeo's Android patches.
           git -C runtime/xeo submodule update --init --depth 1 xenia-upstream
           bash scripts/pin_xenia_canary.sh
           python3 scripts/patch_xeo_setup.py
@@ -62,7 +61,8 @@ jobs:
           test -d runtime/xeo/src
           cd runtime/xeo
           export VULKAN_SDK=/usr
-          python3 xenia-upstream/xenia-build.py buildshaders --target spirv
+          test -f xenia-upstream/xenia-build
+          python3 xenia-upstream/xenia-build buildshaders --target spirv
       - name: Build debug APK with native runtime
         run: |
           export CMAKE_BUILD_PARALLEL_LEVEL=2
