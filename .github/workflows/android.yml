@@ -1,7 +1,7 @@
 name: F17 Recompiled 1.0.2-alpha · Android + Xenia Runtime CI
 on:
   push:
-    branches: [feature/android-app-shell, feature/runtime-foundation, fix/android-bionic-and-app-hardening, main]
+    branches: [feature/android-app-shell, feature/runtime-foundation, fix/android-bionic-and-app-hardening, feature/all-region-fifa17-import, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
