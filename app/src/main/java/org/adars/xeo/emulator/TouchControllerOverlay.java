@@ -429,6 +429,55 @@ public class TouchControllerOverlay extends View {
         canvas.drawText("DRAG EACH CONTROL TO MOVE",24f,h-28f,mPaint);mPaint.setStrokeWidth(3f);
     }
 
+    private float baseControlX(int id, int w) {
+        float lx=mLeftGroupX*w, rx=mRightGroupX*w, rr=120f*mRightGroupScale, mx=mMiddleGroupX*w, mw=350f*mMiddleGroupScale, bw=mw*0.45f;
+        switch(id) {
+            case C_LSTICK: case C_DPAD: return lx;
+            case C_RSTICK: return rx-rr*2.2f;
+            case C_A: case C_Y: return rx;
+            case C_B: return rx+rr*0.8f;
+            case C_X: return rx-rr*0.8f;
+            case C_GUIDE: return mx;
+            case C_BACK: return mx-mw*0.25f;
+            case C_START: return mx+mw*0.25f;
+            case C_LB: case C_LT: return mx-mw*0.5f+bw*0.5f;
+            case C_RB: case C_RT: return mx+mw*0.5f-bw*0.5f;
+            default: return mx;
+        }
+    }
+    private float baseControlY(int id, int h) {
+        float ly=mLeftGroupY*h, lr=120f*mLeftGroupScale, ry=mRightGroupY*h, rr=120f*mRightGroupScale, my=mMiddleGroupY*h, mh=80f*mMiddleGroupScale, bh=mh*0.8f;
+        switch(id) {
+            case C_LSTICK: return ly;
+            case C_DPAD: return ly+lr*1.8f;
+            case C_RSTICK: return ry;
+            case C_A: return ry+rr*0.8f;
+            case C_B: case C_X: return ry;
+            case C_Y: return ry-rr*0.8f;
+            case C_GUIDE: case C_BACK: case C_START: return my;
+            case C_LB: case C_RB: return my+mh+bh*0.5f;
+            case C_LT: case C_RT: return my+mh*2.1f+bh*0.5f;
+            default: return my;
+        }
+    }
+    private float controlX(int id,int w){return baseControlX(id,w)+mControlOffsetX[id]*w;}
+    private float controlY(int id,int h){return baseControlY(id,h)+mControlOffsetY[id]*h;}
+    private float controlRadius(int id){
+        if(id==C_LSTICK)return 120f*mLeftGroupScale;
+        if(id==C_RSTICK)return 120f*mRightGroupScale;
+        if(id==C_DPAD)return 96f*mLeftGroupScale;
+        if(id>=C_A&&id<=C_Y)return 52f*mRightGroupScale;
+        if(id>=C_GUIDE&&id<=C_START)return 55f*mMiddleGroupScale;
+        return 105f*mMiddleGroupScale;
+    }
+    private int findControl(float x,float y,int w,int h){
+        int selected=-1;float nearest=Float.MAX_VALUE;
+        for(int i=0;i<CONTROL_COUNT;i++){
+            float d=(float)Math.hypot(x-controlX(i,w),y-controlY(i,h));
+            if(d<=controlRadius(i)*1.4f&&d<nearest){nearest=d;selected=i;}
+        }
+        return selected;
+    }
     @Override
     public boolean onTouchEvent(final MotionEvent event) {
         if (!mControlsVisible) return false;
