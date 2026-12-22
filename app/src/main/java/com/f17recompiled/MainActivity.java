@@ -220,7 +220,8 @@ public class MainActivity extends Activity {
         toggle(l,"TOUCH CONTROLS","touch",true);
         toggle(l,"VIBRATION","vibration",false);
         choice(l,"CONTROL PRESET","control_preset",new String[]{"Xbox 360","Compact","Custom"},0);
-        row(l,"BUTTON MAPPING","Requires the runtime input bridge",()->info("Button mapping","The runtime input bridge is not connected yet."));
+        row(l,"CUSTOMIZE TOUCH LAYOUT","Move each Xbox 360 control and save its position",()->info("Customize touch gamepad","During gameplay, double-tap the Guide control. Drag any individual control, then tap Done in the upper-right. Each position is saved automatically."));
+        row(l,"BUTTON MAPPING","Button-function remapping requires runtime support",()->info("Button mapping","The on-screen Xbox 360 controls send their matching button and stick inputs. Changing which game action each button represents depends on runtime remapping support."));
         return scroll(l);
     }
     private View audio() {

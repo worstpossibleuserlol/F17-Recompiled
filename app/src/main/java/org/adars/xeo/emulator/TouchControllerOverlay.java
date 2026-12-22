@@ -442,6 +442,7 @@ public class TouchControllerOverlay extends View {
         // ACTION_CANCEL can arrive after the OS interrupts a multi-touch gesture.
         // Clear every pointer and axis so no virtual control remains held.
         if (action == MotionEvent.ACTION_CANCEL) {
+            if (mEditMode && mSelectedControl >= 0) saveLayoutSettings();
             resetInputState();
             invalidate();
             return true;
@@ -622,9 +623,9 @@ public class TouchControllerOverlay extends View {
             final float gap = rightBaseRadius * 0.8f;
 
             if (Math.hypot(tx-ax,ty-ay)<=buttonRadius) newButtons|=A;
-            if (Math.hypot(tx-bx,ty-by)<=buttonRadius) newButtons|=B;
-            if (Math.hypot(tx-xx,ty-xy)<=buttonRadius) newButtons|=X;
-            if (Math.hypot(tx-yx,ty-yy)<=buttonRadius) newButtons|=Y;
+            else if (Math.hypot(tx-bx,ty-by)<=buttonRadius) newButtons|=B;
+            else if (Math.hypot(tx-xx,ty-xy)<=buttonRadius) newButtons|=X;
+            else if (Math.hypot(tx-yx,ty-yy)<=buttonRadius) newButtons|=Y;
 
             // --- Middle / Upper Buttons ---
             // Guide, Back, Start
