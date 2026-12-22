@@ -128,6 +128,55 @@ NEW_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
     factory.Add("sdl", xe::hid::sdl::Create);
 #endif  // !XE_PLATFORM_ANDROID"""
 
+EMULATOR_SOURCE = XENIA / "src" / "xenia" / "emulator.cc"
+
+OLD_A64_INCLUDE = """#if XE_ARCH_AMD64
+#include "xenia/cpu/backend/x64/x64_backend.h"
+#endif  // XE_ARCH"""
+NEW_A64_INCLUDE = """#if XE_ARCH_AMD64
+#include "xenia/cpu/backend/x64/x64_backend.h"
+#elif XE_ARCH_ARM64
+#include "xenia/cpu/backend/a64/a64_backend.h"
+#endif  // XE_ARCH"""
+
+OLD_A64_FACTORY = """#if XE_ARCH_AMD64
+  if (cvars::cpu == "x64") {
+    backend.reset(new xe::cpu::backend::x64::X64Backend());
+  }
+#endif  // XE_ARCH
+  if (cvars::cpu == "any") {
+    if (!backend) {
+#if XE_ARCH_AMD64
+      backend.reset(new xe::cpu::backend::x64::X64Backend());
+#endif  // XE_ARCH
+    }
+  }"""
+NEW_A64_FACTORY = """#if XE_ARCH_AMD64
+  if (cvars::cpu == "x64") {
+    backend.reset(new xe::cpu::backend::x64::X64Backend());
+  }
+#elif XE_ARCH_ARM64
+  if (cvars::cpu == "a64") {
+    backend.reset(new xe::cpu::backend::a64::A64Backend());
+  }
+#endif  // XE_ARCH
+  if (cvars::cpu == "any") {
+    if (!backend) {
+#if XE_ARCH_AMD64
+      backend.reset(new xe::cpu::backend::x64::X64Backend());
+#elif XE_ARCH_ARM64
+      backend.reset(new xe::cpu::backend::a64::A64Backend());
+#endif  // XE_ARCH
+    }
+  }"""
+
+A64_CPU_SOURCES = """if(XE_ARCH_ARM64_VAL)
+  file(GLOB XE_CPU_A64_SRCS "${XE_SRC}/xenia/cpu/backend/a64/*.cc")
+  list(FILTER XE_CPU_A64_SRCS EXCLUDE REGEX "_win\\.cc$|test")
+  list(APPEND XE_CPU_SRCS ${XE_CPU_A64_SRCS})
+endif()
+"""
+
 
 def fail(message: str) -> None:
     print(f"Android compatibility patch: ERROR: {message}", file=sys.stderr)
@@ -139,6 +188,8 @@ def main() -> None:
         fail("Xeo/Xenia sources are missing. Run runtime/xeo/setup.sh first.")
     if not APP_MAIN.is_file():
         fail(f"Xeo Android app entry point is missing: {APP_MAIN}")
+    if not EMULATOR_SOURCE.is_file():
+        fail(f"Xeo emulator implementation is missing: {EMULATOR_SOURCE}")
     if not PATCH_SOURCE.is_file():
         fail(f"Owned patch source is missing: {PATCH_SOURCE}")
 
@@ -166,6 +217,12 @@ def main() -> None:
         if cmake_text.count(OLD_APP_BLOCK) != 1:
             fail("Expected Xenia app source block not found exactly once.")
         cmake_text = cmake_text.replace(OLD_APP_BLOCK, NEW_APP_BLOCK, 1)
+        changed = True
+    if A64_CPU_SOURCES.strip() not in cmake_text:
+        marker = "list(REMOVE_DUPLICATES XE_CPU_SRCS)"
+        if cmake_text.count(marker) != 1:
+            fail("Expected CPU source-list marker not found exactly once.")
+        cmake_text = cmake_text.replace(marker, A64_CPU_SOURCES + marker, 1)
         changed = True
     if NEW_FILTER not in cmake_text:
         if cmake_text.count(OLD_FILTER) != 1:
@@ -210,7 +267,27 @@ def main() -> None:
     if "AndroidInputDriver" not in app_text or 'factory.Add("android"' not in app_text:
         fail("Android gamepad input driver was not registered in the emulator HID factory.")
 
-    print("Android compatibility patch: PASS (POSIX console excluded; optional app files guarded; Android gamepad driver registered).")
+    emulator_text = EMULATOR_SOURCE.read_text(encoding="utf-8")
+    emulator_changed = False
+    if NEW_A64_INCLUDE not in emulator_text:
+        if emulator_text.count(OLD_A64_INCLUDE) != 1:
+            fail("Expected emulator CPU-backend include block not found exactly once.")
+        emulator_text = emulator_text.replace(OLD_A64_INCLUDE, NEW_A64_INCLUDE, 1)
+        emulator_changed = True
+    if NEW_A64_FACTORY not in emulator_text:
+        if emulator_text.count(OLD_A64_FACTORY) != 1:
+            fail("Expected emulator CPU-backend factory block not found exactly once.")
+        emulator_text = emulator_text.replace(OLD_A64_FACTORY, NEW_A64_FACTORY, 1)
+        emulator_changed = True
+    if emulator_changed:
+        emulator_temp = EMULATOR_SOURCE.with_suffix(".cc.tmp")
+        emulator_temp.write_text(emulator_text, encoding="utf-8")
+        emulator_temp.replace(EMULATOR_SOURCE)
+
+    if "A64Backend" not in emulator_text or "xenia/cpu/backend/a64/a64_backend.h" not in emulator_text:
+        fail("ARM64 PPC JIT backend is not wired into Emulator::Setup.")
+
+    print("Android compatibility patch: PASS (Android console, HID and ARM64 PPC JIT wired; optional app files guarded).")
 
 
 if __name__ == "__main__":
