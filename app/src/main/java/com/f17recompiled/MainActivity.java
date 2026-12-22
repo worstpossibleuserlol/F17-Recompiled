@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.graphics.Typeface;
@@ -13,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -36,6 +39,7 @@ public class MainActivity extends Activity {
     private static final String PREFS = "f17_settings";
     private static final String REPO = "https://github.com/worstpossibleuserlol/F17-Recompiled";
     private static final int BG = 0xFF070707, PANEL = 0xFF111111, WHITE = 0xFFF4F4F4, MUTED = 0xFF929292;
+    private static final String VERSION = "1.0.0-alpha";
     private SharedPreferences prefs;
     private FrameLayout host;
     private String page = "home", isoName;
@@ -102,19 +106,36 @@ public class MainActivity extends Activity {
         TextView brand = text("F17 RECOMPILED", 18, WHITE, true);
         brand.setLetterSpacing(.06f);
         header.addView(brand, new LinearLayout.LayoutParams(0, dp(40), 1));
-        header.addView(text("XBOX 360  /  ANDROID", 10, MUTED, true));
+        TextView menuButton = text("MENU  ›", 10, accent(), true);
+        menuButton.setPadding(dp(12), dp(8), dp(12), dp(8));
+        menuButton.setBackground(panel(true));
+        menuButton.setOnClickListener(v -> showPage("menu"));
+        header.addView(menuButton);
         shell.addView(header);
         View line = new View(this); line.setBackgroundColor(accent());
         shell.addView(line, new LinearLayout.LayoutParams(-1, dp(2)));
         host = new FrameLayout(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1);
         lp.topMargin = dp(8); shell.addView(host, lp);
+        TextView footer = text("F17 RECOMPILED  /  " + VERSION.toUpperCase(Locale.ROOT) + "  /  XBOX 360 ARM64", 9, MUTED, true);
+        footer.setGravity(Gravity.CENTER);
+        footer.setLetterSpacing(.08f);
+        footer.setPadding(0, dp(7), 0, dp(1));
+        shell.addView(footer, new LinearLayout.LayoutParams(-1, dp(20)));
         setContentView(shell);
     }
     private void showPage(String name) {
         page = name;
         View v;
         switch (name) {
+            case "menu": v = menu(); break;
+            case "library": v = library(); break;
+            case "launch": v = launchPreflight(); break;
+            case "save_data": v = saveData(); break;
+            case "shader_cache": v = shaderCache(); break;
+            case "updates": v = updates(); break;
+            case "accessibility": v = accessibility(); break;
+            case "help": v = help(); break;
             case "settings": v = settings(); break;
             case "graphics": v = graphics(); break;
             case "scaling": v = scaling(); break;
@@ -162,7 +183,8 @@ public class MainActivity extends Activity {
         action(actions, "LAUNCH", canLaunch ? "Start FIFA 17" : launchBlockedReason(),
                 canLaunch, this::launchGame);
         action(actions, "IMPORT ISO", "FIFA 17 Xbox 360 · USA .iso only", true, this::pickIso);
-        action(actions, "CUSTOMIZE", "Interface appearance and behaviour", true, () -> showPage("customize"));
+        action(actions, "GAME LIBRARY", "View imported game and verification status", true, () -> showPage("library"));
+        action(actions, "MORE MENUS", "Controller, diagnostics, storage and more", true, () -> showPage("menu"));
         action(actions, "SETTINGS", "Graphics, drivers, controllers, mods and more", true, () -> showPage("settings"));
         action(actions, "ABOUT", "Project information and repository", true, () -> showPage("about"));
         return body;
@@ -194,9 +216,119 @@ public class MainActivity extends Activity {
         row(l,"AUDIO","Output mode, latency and volume",()->showPage("audio"));
         row(l,"STORAGE","ISO access, imported files and cache",()->showPage("storage"));
         row(l,"MODS","Import and organize Xbox 360 mod files",()->showPage("mods"));
-        row(l,"DIAGNOSTICS","Device, Vulkan and runtime status",()->showPage("diagnostics"));
+        row(l,"DIAGNOSTICS","Device checks and exportable support report",()->showPage("diagnostics"));
+        row(l,"GAME LIBRARY","Imported ISO and verification status",()->showPage("library"));
+        row(l,"LAUNCH & COMPATIBILITY","Preflight checks before starting FIFA 17",()->showPage("launch"));
+        row(l,"SAVE DATA & STATES","Current support and limitations",()->showPage("save_data"));
+        row(l,"SHADER CACHE","Runtime cache status and limitations",()->showPage("shader_cache"));
+        row(l,"UPDATES","Version information and project releases",()->showPage("updates"));
+        row(l,"ACCESSIBILITY","Text size and motion preferences",()->showPage("accessibility"));
+        row(l,"HELP & TROUBLESHOOTING","Import, launch and controller guidance",()->showPage("help"));
+        row(l,"ABOUT","Project, runtime and licenses",()->showPage("about"));
         return scroll(l);
     }
+    private View menu() {
+        LinearLayout l=page("ALL MENUS","Browse every F17 section. About is kept at the bottom.");
+        section(l,"GAME");
+        row(l,"GAME LIBRARY","Imported ISO and file verification",()->showPage("library"));
+        row(l,"LAUNCH & COMPATIBILITY","Runtime checks and launch readiness",()->showPage("launch"));
+        row(l,"IMPORT GAME","Choose a FIFA 17 Xbox 360 USA ISO",this::pickIso);
+        section(l,"CONFIGURATION");
+        row(l,"CONTROLLER & INPUT","Touch layout and connected gamepads",()->showPage("controls"));
+        row(l,"DISPLAY & GRAPHICS","Resolution, FPS cap and VSync",()->showPage("graphics"));
+        row(l,"SCALING","FSR and CAS output filters",()->showPage("scaling"));
+        row(l,"FRAME GENERATION","Runtime support status",()->showPage("framegen"));
+        row(l,"PERFORMANCE","Frame pacing and runtime limits",()->showPage("performance"));
+        row(l,"AUDIO","Audio integration status",()->showPage("audio"));
+        row(l,"DRIVERS","Vulkan capability and profile storage",()->showPage("drivers"));
+        row(l,"STORAGE","ISO permission and temporary cache",()->showPage("storage"));
+        row(l,"MOD LIBRARY","Imported mod files (mounting not implemented)",()->showPage("mods"));
+        row(l,"SAVE DATA & STATES","Save-state support status",()->showPage("save_data"));
+        row(l,"SHADER CACHE","Runtime cache status",()->showPage("shader_cache"));
+        section(l,"APP");
+        row(l,"CUSTOMIZE","Black/yellow theme, text and layout",()->showPage("customize"));
+        row(l,"ACCESSIBILITY","Text size and reduced motion",()->showPage("accessibility"));
+        row(l,"DIAGNOSTICS","Device checks and support report",()->showPage("diagnostics"));
+        row(l,"UPDATES","Current version and GitHub releases",()->showPage("updates"));
+        row(l,"HELP","Setup and troubleshooting",()->showPage("help"));
+        row(l,"ABOUT","Version, runtime and third-party notices",()->showPage("about"));
+        return scroll(l);
+    }
+
+    private View library() {
+        LinearLayout l=page("GAME LIBRARY","F17 currently manages one verified game document.");
+        section(l,"IMPORTED GAME");
+        row(l,"FIFA 17 · XBOX 360",isoUri==null?"No game imported":isoName,()->info("Game file",isoStatus()));
+        row(l,"FILE STATUS",isoStatus(),()->showPage("launch"));
+        row(l,"IMPORT / REPLACE ISO","Select an Xbox 360 .iso from Android storage",this::pickIso);
+        row(l,"RECHECK GAME METADATA","Re-scan title ID and NTSC-U region",()->{
+            if(isoUri==null) info("No game imported","Import the FIFA 17 USA ISO first.");
+            else verifyIsoAsync(isoUri,true);
+        });
+        row(l,"STORAGE DETAILS","Manage permissions and forget the selected ISO",()->showPage("storage"));
+        note(l,"The original ISO is opened read-only. F17 does not copy, modify, patch or redistribute the game image.");
+        return scroll(l);
+    }
+
+    private View launchPreflight() {
+        LinearLayout l=page("LAUNCH & COMPATIBILITY","All checks must pass before Launch is enabled.");
+        row(l,"GAME ID / REGION",isoStatus(),()->showPage("library"));
+        row(l,"DOCUMENT ACCESS",isoAccessValid?"Persistent read permission available":"Not available · re-import the ISO",()->showPage("storage"));
+        row(l,"ARM64 + VULKAN RUNTIME",RuntimeBridge.isReady(this)?"Libraries and Vulkan requirements detected":"Unavailable · see Diagnostics",()->showPage("diagnostics"));
+        row(l,"GAME BOOT TEST","Not yet verified on a physical Android device",()->info("Gameplay validation","A successful APK build does not prove that FIFA 17 boots or runs correctly. Device testing is still required."));
+        row(l,"LAUNCH FIFA 17",launchBlockedReason(),()->launchGame());
+        note(l,"The metadata check verifies the declared FIFA 17 title ID and NTSC-U region. It does not prove that an ISO dump is complete or authentic.");
+        return scroll(l);
+    }
+
+    private View saveData() {
+        LinearLayout l=page("SAVE DATA & STATES","Support status for game progress and emulator snapshots.");
+        row(l,"IN-GAME SAVE DATA","Handled by the emulated game/runtime when supported",()->{});
+        row(l,"SAVE STATES","Not exposed by the current Xenia Android integration",()->info("Save states unavailable","F17 does not currently provide save-state creation, restore, slots or rewind. The feature must be implemented and tested in the native runtime before it can be enabled."));
+        row(l,"BACKUP / RESTORE","No F17 backup manager is available yet",()->{});
+        note(l,"Do not assume that a save-state feature exists. Back up game data only through a documented Xenia-supported method once available.");
+        return scroll(l);
+    }
+
+    private View shaderCache() {
+        LinearLayout l=page("SHADER CACHE","Status of Xenia's internal shader compilation and cache.");
+        row(l,"RUNTIME SHADER PIPELINE","Managed internally by the Xenia runtime",()->{});
+        row(l,"CACHE CONTROLS","No cache clear/export controls are exposed by this Android bridge",()->{});
+        row(l,"ASYNC COMPILATION","Not configurable through the current F17 bridge",()->{});
+        note(l,"F17 does not show a fake shader-cache toggle. Cache management will be added only when the native runtime exposes a safe, verified API.");
+        return scroll(l);
+    }
+
+    private View updates() {
+        LinearLayout l=page("UPDATES","Release information for this alpha build.");
+        row(l,"INSTALLED VERSION",VERSION,()->{});
+        row(l,"RELEASE CHANNEL","Alpha · ARM64 debug build",()->{});
+        row(l,"CHECK RELEASES","Open the project's GitHub Releases page",()->openUrl(REPO+"/releases"));
+        row(l,"SOURCE CODE","Review commits, issues and build status",()->openUrl(REPO));
+        note(l,"F17 does not yet include an in-app updater. Installing a newer APK is a manual action.");
+        return scroll(l);
+    }
+
+    private View accessibility() {
+        LinearLayout l=page("ACCESSIBILITY","Display and motion settings for the F17 interface.");
+        toggle(l,"LARGER INTERFACE TEXT","large_text",false);
+        toggle(l,"REDUCE MENU MOTION","motion",true);
+        choice(l,"LAYOUT DENSITY","density",new String[]{"Comfortable","Compact"},0);
+        note(l,"These options affect the F17 menus. They do not change the game's internal rendering or controller hitboxes.");
+        return scroll(l);
+    }
+
+    private View help() {
+        LinearLayout l=page("HELP & TROUBLESHOOTING","Quick setup notes for the alpha release.");
+        row(l,"1 · IMPORT THE GAME","Choose your legally obtained FIFA 17 Xbox 360 USA .iso",this::pickIso);
+        row(l,"2 · WAIT FOR VERIFICATION","The title ID and NTSC-U region must pass before Launch is enabled",()->showPage("library"));
+        row(l,"3 · START THE RUNTIME","A compatible ARM64 device and Vulkan driver are required",()->showPage("launch"));
+        row(l,"4 · CONTROLLER CUSTOMIZATION","Open the in-game Guide menu, choose Customize, drag controls, then Done",()->showPage("controls"));
+        row(l,"BUILD / DEVICE REPORT","Copy diagnostic details for troubleshooting",this::copyDiagnostics);
+        note(l,"Known alpha limits: FIFA 17 gameplay is unverified; frame generation and save states are unavailable; imported mods are not mounted; audio and driver tuning are not exposed.");
+        return scroll(l);
+    }
+
     private View graphics() {
         LinearLayout l=page("DISPLAY & GRAPHICS","Game output settings for the Xenia Vulkan runtime.");
         section(l,"GAME RENDERING");
@@ -256,16 +388,20 @@ public class MainActivity extends Activity {
         choice(l,"DRIVER PROFILE","driver",new String[]{"Auto-detect","System Vulkan","Runtime-managed"},0);
         row(l,"IMPORT DRIVER CONFIGURATION (.JSON)","Store a validated JSON profile",this::pickProfile);
         row(l,"VULKAN CAPABILITY",vulkan(),()->info("Vulkan",vulkan()));
-        note(l,"Native .so driver installers are not accepted. A profile only works when the runtime supports it.");
+        row(l,"PROFILE STATUS","JSON profiles are stored for reference; they are not applied to Vulkan",()->{});
+        note(l,"F17 does not replace Android system drivers and does not install native .so files. The current runtime bridge does not apply third-party driver profiles.");
         return scroll(l);
     }
     private View performance() {
-        LinearLayout l=page("PERFORMANCE","Saved values for future runtime integration.");
-        choice(l,"CPU WORKERS","workers",new String[]{"Auto","2","4","6"},0);
-        toggle(l,"SHADER CACHE","shader_cache",true);
-        toggle(l,"ASYNC SHADER COMPILATION","async_shader",true);
-        toggle(l,"PERFORMANCE OVERLAY","overlay",false);
+        LinearLayout l=page("PERFORMANCE","Frame pacing settings currently connected to Xenia.");
+        row(l,"FRAME RATE LIMIT",prefs.getInt("fps",0)==0?"30 FPS":"60 FPS",()->showPage("graphics"));
+        row(l,"V-SYNC",prefs.getBoolean("vsync",true)?"ON":"OFF",()->showPage("graphics"));
         toggle(l,"KEEP SCREEN AWAKE","keep_awake",true);
+        section(l,"NOT EXPOSED BY THE CURRENT RUNTIME BRIDGE");
+        row(l,"CPU WORKER COUNT","Xenia controls its worker threads internally",()->{});
+        row(l,"PERFORMANCE OVERLAY","Live FPS / frametime overlay is not implemented",()->{});
+        row(l,"SHADER CACHE TUNING","No safe cache controls are exposed yet",()->showPage("shader_cache"));
+        note(l,"FPS limit, VSync and internal resolution are passed to the runtime. Real frame pacing still needs in-game device testing.");
         return scroll(l);
     }
     private View controls() {
@@ -284,11 +420,11 @@ public class MainActivity extends Activity {
         return scroll(l);
     }
     private View audio() {
-        LinearLayout l=page("AUDIO","Sound preferences for the runtime.");
-        choice(l,"OUTPUT MODE","audio_mode",new String[]{"Auto","Low latency","Compatibility"},0);
-        choice(l,"LATENCY","audio_latency",new String[]{"Low","Balanced","Stable"},1);
-        choice(l,"VOLUME","audio_volume",new String[]{"25%","50%","75%","100%"},3);
-        toggle(l,"MUTE IN BACKGROUND","mute_background",true);
+        LinearLayout l=page("AUDIO","Audio controls are not exposed by the current native bridge.");
+        row(l,"AUDIO OUTPUT","Xenia runtime default · not configurable here",()->{});
+        row(l,"LATENCY CONTROL","Not exposed by the current Android integration",()->{});
+        row(l,"MIXER / VOLUME","Use Android system volume controls",()->{});
+        note(l,"F17 will not show non-functional audio switches. Per-game audio routing and latency settings require a verified native runtime API.");
         return scroll(l);
     }
     private View storage() {
@@ -330,17 +466,18 @@ public class MainActivity extends Activity {
         row(l,"VULKAN",vulkan(),()->info("Vulkan",vulkan()));
         row(l,"RUNTIME",RuntimeBridge.isReady(this)?"Requirements met · not boot-tested":"Unavailable",()->info("Runtime",RuntimeBridge.unavailableReason(this)));
         row(l,"ISO",isoStatus(),()->{});
+        row(l,"CONNECTED GAMEPADS",connectedGamepads(),()->info("Connected gamepads",connectedGamepads()));
+        row(l,"COPY DIAGNOSTIC REPORT","Copy device and runtime information",this::copyDiagnostics);
         return scroll(l);
     }
     private View customize() {
-        LinearLayout l=page("CUSTOMIZE","Traditional gaming UI. Keep it simple.");
-        choice(l,"THEME","theme",new String[]{"Classic Black","Charcoal"},0);
-        choice(l,"ACCENT COLOUR","accent",new String[]{"Red","FIFA Yellow","Blue","White"},0);
+        LinearLayout l=page("CUSTOMIZE","Matte black surfaces, clean white type and F17 yellow.");
+        choice(l,"SURFACE","theme",new String[]{"Matte Black","Graphite"},0);
+        choice(l,"ACCENT COLOUR","accent",new String[]{"F17 Yellow","White","Amber"},0);
         choice(l,"LAYOUT DENSITY","density",new String[]{"Comfortable","Compact"},0);
         choice(l,"BUTTON SHAPE","shape",new String[]{"Square","Slightly rounded"},1);
         toggle(l,"MENU ANIMATIONS","motion",true);
-        toggle(l,"INTERFACE SOUNDS","ui_sounds",false);
-        toggle(l,"SHOW FPS COUNTER","show_fps",true);
+        toggle(l,"LARGER INTERFACE TEXT","large_text",false);
         choice(l,"STARTUP BEHAVIOUR","startup",new String[]{"Open menu","Resume last game"},0);
         row(l,"RESTORE DEFAULTS","Reset settings; keep ISO and imported mods",this::restoreDefaults);
         return scroll(l);
@@ -348,7 +485,7 @@ public class MainActivity extends Activity {
     private View about() {
         LinearLayout l=page("ABOUT","An independent Android project.");
         row(l,"APP NAME","F17 Recompiled",()->{});
-        row(l,"VERSION","0.2.0-alpha · Android ARM64 target",()->{});
+        row(l,"VERSION",VERSION+" · Android ARM64 target",()->{});
         row(l,"GITHUB REPOSITORY","worstpossibleuserlol/F17-Recompiled",()->openUrl(REPO));
         row(l,"RUNTIME RESEARCH","Xeo / Xenia Canary · third-party project",()->openUrl("https://github.com/chuckstation/xeo"));
         note(l,"F17 Recompiled is not affiliated with or endorsed by EA, Microsoft or Xbox. FIFA and Xbox trademarks belong to their respective owners. Use legally obtained game files and mods you have permission to use.");
@@ -722,6 +859,38 @@ public class MainActivity extends Activity {
             if("android.hardware.vulkan.version".equals(f.name))return String.format(Locale.US,"Vulkan · 0x%08X",f.version);
         return "Vulkan version not reported by Android";
     }
+    private String connectedGamepads() {
+        ArrayList<String> devices = new ArrayList<>();
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device == null) continue;
+            int sources = device.getSources();
+            boolean gamepad = (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                    || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+            if (gamepad) devices.add(device.getName());
+        }
+        if (devices.isEmpty()) return "No external gamepad detected";
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < devices.size(); i++) {
+            if (i > 0) result.append(", ");
+            result.append(devices.get(i));
+        }
+        return result.toString();
+    }
+    private String diagnosticReport() {
+        String abi = Build.SUPPORTED_ABIS.length == 0 ? "Unknown" : Build.SUPPORTED_ABIS[0];
+        return "F17 Recompiled "+VERSION+"\\nDevice: "+Build.MANUFACTURER+" "+Build.MODEL
+                +"\\nAndroid: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")"
+                +"\\nABI: "+abi+"\\nVulkan: "+vulkan()+"\\nRuntime: "+RuntimeBridge.unavailableReason(this)
+                +"\\nISO: "+isoStatus()+"\\nGamepads: "+connectedGamepads()
+                +"\\nGameplay validation: not verified on a physical device.";
+    }
+    private void copyDiagnostics() {
+        ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) { info("Diagnostics unavailable","Android clipboard service is not available."); return; }
+        clipboard.setPrimaryClip(ClipData.newPlainText("F17 diagnostic report", diagnosticReport()));
+        Toast.makeText(this,"Diagnostic report copied",Toast.LENGTH_SHORT).show();
+    }
     private void restoreDefaults() {
         new AlertDialog.Builder(this).setTitle("Restore defaults?")
                 .setMessage("Resets settings only. ISO selection and imported mods remain untouched.")
@@ -734,10 +903,9 @@ public class MainActivity extends Activity {
     }
     private int accent() {
         switch(prefs.getInt("accent",0)){
-            case 1:return 0xFFFFD900;
-            case 2:return 0xFF4D9BFF;
-            case 3:return 0xFFF1F1F1;
-            default:return 0xFFE34B4B;
+            case 1:return 0xFFF1F1F1;
+            case 2:return 0xFFFFB52E;
+            default:return 0xFFFFD21F;
         }
     }
     private GradientDrawable panel(boolean enabled) {
@@ -747,7 +915,7 @@ public class MainActivity extends Activity {
         d.setStroke(dp(1),enabled?0xFF303030:0xFF222222);return d;
     }
     private TextView text(String s,int size,int colour,boolean bold) {
-        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(colour);
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(size*(prefs!=null && prefs.getBoolean("large_text",false)?1.12f:1.0f));t.setTextColor(colour);
         t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
         t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;
     }
@@ -759,7 +927,10 @@ public class MainActivity extends Activity {
     }
     private void navigateBack() {
         if ("settings".equals(page) || "customize".equals(page) || "about".equals(page)) showPage("home");
-        else if (!"home".equals(page)) showPage("settings");
+        else if ("menu".equals(page)) showPage("home");
+        else if ("home".equals(page)) super.onBackPressed();
+        else if ("settings".equals(page) || "customize".equals(page) || "about".equals(page)) showPage("home");
+        else showPage("menu");
         else super.onBackPressed();
     }
     @Override public void onBackPressed(){ navigateBack(); }

@@ -64,10 +64,15 @@ public final class RuntimeBridge {
                 resolutionChoice = 3;
             }
             cvars.putInt("internal_display_resolution", resolutionCvars[resolutionChoice]);
+            cvars.putBoolean("vsync", prefs.getBoolean("vsync", true));
+            int fpsChoice = prefs.getInt("fps", 0);
+            if (fpsChoice < 0 || fpsChoice > 1) fpsChoice = 0;
+            cvars.putLong("framerate_limit", fpsChoice == 0 ? 30L : 60L);
 
             Intent intent = new Intent(activity, EmulatorActivity.class);
             intent.putExtra(WindowedAppActivity.EXTRA_CVARS, cvars);
             intent.putExtra(EmulatorActivity.EXTRA_TOUCH_CONTROLS, prefs.getBoolean("touch", true));
+            intent.putExtra(EmulatorActivity.EXTRA_KEEP_SCREEN_ON, prefs.getBoolean("keep_awake", true));
             int scaler = prefs.getInt("output_scaler", 1);
             if (scaler < 0 || scaler > 2) scaler = 1;
             float[] fsrSharpness = {0.0f, 0.2f, 0.6f, 1.2f};

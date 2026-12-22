@@ -14,6 +14,7 @@ import com.f17recompiled.RuntimeBridge;
 /** F17's in-process Xenia surface; JNI expects this exact class name. */
 public final class EmulatorActivity extends WindowedAppActivity {
     public static final String EXTRA_TOUCH_CONTROLS = "f17.touch_controls";
+    public static final String EXTRA_KEEP_SCREEN_ON = "f17.keep_screen_on";
     public static final String EXTRA_OUTPUT_SCALER = "f17.output_scaler";
     public static final String EXTRA_FSR_SHARPNESS = "f17.fsr_sharpness";
     public static final String EXTRA_CAS_SHARPNESS = "f17.cas_sharpness";
@@ -30,6 +31,11 @@ public final class EmulatorActivity extends WindowedAppActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (getIntent().getBooleanExtra(EXTRA_KEEP_SCREEN_ON, true)) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         if (!isNativeInitialized()) return;
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
