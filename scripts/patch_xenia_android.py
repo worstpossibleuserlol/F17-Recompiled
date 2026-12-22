@@ -128,6 +128,37 @@ NEW_HID_FACTORY = """    Factory<hid::InputDriver, ui::Window*, size_t> factory;
 
 EMULATOR_SOURCE = XENIA / "src" / "xenia" / "emulator.cc"
 
+XAM_INFO_SOURCE = XENIA / "src" / "xenia" / "kernel" / "xam" / "xam_info.cc"
+OLD_XAM_XCONFIG_INCLUDE = '#include "xenia/kernel/xconfig.h"'
+OLD_AUDIO_FLAGS_READ = """  const auto audio_flags = kernel_state()->xconfig()->ReadSetting<uint32_t>(
+      XCONFIG_USER_CATEGORY,
+      XCONFIG_USER_CATEGORY_ENTRIES::XCONFIG_USER_AUDIO_FLAGS);"""
+NEW_AUDIO_FLAGS_READ = "  const auto audio_flags = cvars::audio_flag;"
+OLD_IPTV_ENABLED = """dword_result_t XamIsIptvEnabled_entry() {
+  const bool iptv_enabled =
+      kernel_state()->xconfig()->ReadSetting<uint32_t>(
+          X_CONFIG_CATEGORY::XCONFIG_USER_CATEGORY, XCONFIG_USER_RETAIL_FLAGS) &
+      X_RETAIL_FLAGS::IPTVEnabled;
+
+  return !iptv_enabled ? X_E_FAIL : X_ERROR_SUCCESS;
+}"""
+NEW_IPTV_ENABLED = """dword_result_t XamIsIptvEnabled_entry() {
+  // IPTV is not implemented by the Android runtime.
+  return X_E_FAIL;
+}"""
+OLD_IPTV_NAME_READ = """  kernel_state()->xconfig()->ReadSetting(
+      X_CONFIG_CATEGORY::XCONFIG_IPTV_CATEGORY,
+      XCONFIG_IPTV_SERVICE_PROVIDER_NAME, data_ptr);
+  if (*data_ptr == u'\\0') {
+    xe::string_util::copy_and_swap_truncating(data_ptr, u"Xenia TV", 9);
+  }"""
+NEW_IPTV_NAME_READ = """  // Keep a harmless local display name; Android has no IPTV provider config.
+  xe::string_util::copy_and_swap_truncating(data_ptr, u"Xenia TV", 9);"""
+OLD_XAM_INFO_CVAR_MARKER = """DEFINE_bool(staging_mode, 0,
+            "Enables preview mode in dashboards to render debug information.",
+            "Kernel");"""
+NEW_XAM_INFO_CVAR_MARKER = OLD_XAM_INFO_CVAR_MARKER + "\\nDECLARE_uint32(audio_flag);"
+
 OLD_XCONFIG_LANGUAGE = """      title_name_ = game_info_database_->GetTitleName(static_cast<XLanguage>(
           kernel_state_->xconfig()->ReadSetting<uint32_t>(
               kernel::XCONFIG_USER_CATEGORY, kernel::XCONFIG_USER_LANGUAGE)));"""
@@ -269,7 +300,47 @@ def main() -> None:
     if "A64Backend" not in emulator_text or "xenia/cpu/backend/a64/a64_backend.h" not in emulator_text:
         fail("ARM64 PPC JIT backend is not wired into Emulator::Setup.")
 
-    print("Android compatibility patch: PASS (HID and ARM64 PPC JIT wired; optional app files guarded).")
+    # Xeo's XAM metadata patch predates the removal of KernelState::xconfig.
+    # Audio uses Xenia's current audio_flag cvar; IPTV remains an explicit stub.
+    if not XAM_INFO_SOURCE.is_file():
+        fail(f"XAM info source is missing: {XAM_INFO_SOURCE}")
+    xam_info_text = XAM_INFO_SOURCE.read_text(encoding="utf-8")
+    xam_info_changed = False
+    if OLD_XAM_XCONFIG_INCLUDE in xam_info_text:
+        if xam_info_text.count(OLD_XAM_XCONFIG_INCLUDE) != 1:
+            fail("Expected old XAM XConfig include exactly once.")
+        xam_info_text = xam_info_text.replace(OLD_XAM_XCONFIG_INCLUDE, "", 1)
+        xam_info_changed = True
+    if "DECLARE_uint32(audio_flag);" not in xam_info_text:
+        if xam_info_text.count(OLD_XAM_INFO_CVAR_MARKER) != 1:
+            fail("Expected XAM cvar declaration anchor exactly once.")
+        xam_info_text = xam_info_text.replace(
+            OLD_XAM_INFO_CVAR_MARKER, NEW_XAM_INFO_CVAR_MARKER, 1
+        )
+        xam_info_changed = True
+    if NEW_AUDIO_FLAGS_READ not in xam_info_text:
+        if xam_info_text.count(OLD_AUDIO_FLAGS_READ) != 1:
+            fail("Expected old XAM audio XConfig lookup exactly once.")
+        xam_info_text = xam_info_text.replace(OLD_AUDIO_FLAGS_READ, NEW_AUDIO_FLAGS_READ, 1)
+        xam_info_changed = True
+    if NEW_IPTV_ENABLED not in xam_info_text:
+        if xam_info_text.count(OLD_IPTV_ENABLED) != 1:
+            fail("Expected old XAM IPTV configuration function exactly once.")
+        xam_info_text = xam_info_text.replace(OLD_IPTV_ENABLED, NEW_IPTV_ENABLED, 1)
+        xam_info_changed = True
+    if NEW_IPTV_NAME_READ not in xam_info_text:
+        if xam_info_text.count(OLD_IPTV_NAME_READ) != 1:
+            fail("Expected old XAM IPTV service-name lookup exactly once.")
+        xam_info_text = xam_info_text.replace(OLD_IPTV_NAME_READ, NEW_IPTV_NAME_READ, 1)
+        xam_info_changed = True
+    if "kernel_state()->xconfig()" in xam_info_text or "xenia/kernel/xconfig.h" in xam_info_text:
+        fail("Obsolete KernelState XConfig API remains in XAM info source.")
+    if xam_info_changed:
+        xam_info_temp = XAM_INFO_SOURCE.with_suffix(".cc.tmp")
+        xam_info_temp.write_text(xam_info_text, encoding="utf-8")
+        xam_info_temp.replace(XAM_INFO_SOURCE)
+
+    print("Android compatibility patch: PASS (HID, ARM64 PPC JIT, current XAM config API and optional app files).")
 
 
 if __name__ == "__main__":
