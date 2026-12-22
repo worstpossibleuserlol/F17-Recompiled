@@ -7,6 +7,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class IsoRegionVerifierTest {
     private static final int SECTOR = 2048;
@@ -15,14 +17,29 @@ public class IsoRegionVerifierTest {
             "MICROSOFT*XBOX*MEDIA".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
     @Test public void recognizesFifa17NtscUDefaultXex() throws Exception {
-        assertEquals(IsoRegionVerifier.Region.USA, inspectSynthetic(0x000000FF, FIFA17_TITLE_ID));
+        assertEquals(IsoRegionVerifier.Region.FIFA17, inspectSynthetic(0x000000FF, FIFA17_TITLE_ID));
     }
 
-    @Test public void rejectsNonUsRegion() throws Exception {
-        assertEquals(IsoRegionVerifier.Region.OTHER, inspectSynthetic(0x00FF0000, FIFA17_TITLE_ID));
+    @Test public void acceptsPalEuropeRegion() throws Exception {
+        assertEquals(IsoRegionVerifier.Region.FIFA17, inspectSynthetic(0x00FF0000, FIFA17_TITLE_ID));
     }
 
-    @Test public void rejectsAnotherUsaXboxTitle() throws Exception {
+    @Test public void acceptsNtscJRegion() throws Exception {
+        assertEquals(IsoRegionVerifier.Region.FIFA17, inspectSynthetic(0x0000FF00, FIFA17_TITLE_ID));
+    }
+
+    @Test public void acceptsRegionFreeImage() throws Exception {
+        assertEquals(IsoRegionVerifier.Region.FIFA17, inspectSynthetic(0x7FFFFFFF, FIFA17_TITLE_ID));
+    }
+
+    @Test public void acceptsIsoAndXisoExtensionsCaseInsensitively() {
+        assertTrue(IsoRegionVerifier.isSupportedImageName("FIFA17.iso"));
+        assertTrue(IsoRegionVerifier.isSupportedImageName("FIFA17.XISO"));
+        assertFalse(IsoRegionVerifier.isSupportedImageName("FIFA17.zip"));
+        assertFalse(IsoRegionVerifier.isSupportedImageName(null));
+    }
+
+    @Test public void rejectsAnotherXboxTitle() throws Exception {
         assertEquals(IsoRegionVerifier.Region.OTHER, inspectSynthetic(0x000000FF, 0x454109F2));
     }
 

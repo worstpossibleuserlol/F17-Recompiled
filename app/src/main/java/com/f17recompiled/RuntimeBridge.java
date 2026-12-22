@@ -14,7 +14,7 @@ import java.io.IOException;
 
 /** F17 bridge to the Xeo/Xenia native engine packaged inside this APK. */
 public final class RuntimeBridge {
-    public enum Region { USA, OTHER, UNKNOWN }
+    public enum Region { FIFA17, OTHER, UNKNOWN }
     private static ParcelFileDescriptor activeGameDescriptor;
     private RuntimeBridge() {}
 
@@ -42,7 +42,7 @@ public final class RuntimeBridge {
     }
     public static Region inspectIso(Context c, Uri uri) {
         switch (IsoRegionVerifier.inspect(c, uri)) {
-            case USA: return Region.USA;
+            case FIFA17: return Region.FIFA17;
             case OTHER: return Region.OTHER;
             default: return Region.UNKNOWN;
         }
