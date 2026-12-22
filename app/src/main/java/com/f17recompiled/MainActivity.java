@@ -473,7 +473,7 @@ public class MainActivity extends Activity {
     private View customize() {
         LinearLayout l=page("CUSTOMIZE","Matte black surfaces, clean white type and F17 yellow.");
         choice(l,"SURFACE","theme",new String[]{"Matte Black","Graphite"},0);
-        choice(l,"ACCENT COLOUR","accent",new String[]{"F17 Yellow","White","Amber"},0);
+        choice(l,"ACCENT COLOUR","accent",new String[]{"White","F17 Yellow","Amber"},1);
         choice(l,"LAYOUT DENSITY","density",new String[]{"Comfortable","Compact"},0);
         choice(l,"BUTTON SHAPE","shape",new String[]{"Square","Slightly rounded"},1);
         toggle(l,"MENU ANIMATIONS","motion",true);
@@ -902,8 +902,8 @@ public class MainActivity extends Activity {
                 }).show();
     }
     private int accent() {
-        switch(prefs.getInt("accent",0)){
-            case 1:return 0xFFF1F1F1;
+        switch(prefs.getInt("accent",1)){
+            case 0:return 0xFFF1F1F1;
             case 2:return 0xFFFFB52E;
             default:return 0xFFFFD21F;
         }
