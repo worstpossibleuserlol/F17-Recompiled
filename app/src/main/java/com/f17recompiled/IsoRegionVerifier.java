@@ -38,6 +38,13 @@ public final class IsoRegionVerifier {
 
     private IsoRegionVerifier() {}
 
+    /** Accept standard ISO and raw XISO filename extensions. */
+    public static boolean isSupportedImageName(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".iso") || lower.endsWith(".xiso");
+    }
+
     public static Region inspect(Context context, Uri uri) {
         if (context == null || uri == null) return Region.UNKNOWN;
         try (ParcelFileDescriptor pfd =
