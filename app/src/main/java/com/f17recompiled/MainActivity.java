@@ -879,11 +879,11 @@ public class MainActivity extends Activity {
     }
     private String diagnosticReport() {
         String abi = Build.SUPPORTED_ABIS.length == 0 ? "Unknown" : Build.SUPPORTED_ABIS[0];
-        return "F17 Recompiled "+VERSION+"\\nDevice: "+Build.MANUFACTURER+" "+Build.MODEL
-                +"\\nAndroid: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")"
-                +"\\nABI: "+abi+"\\nVulkan: "+vulkan()+"\\nRuntime: "+RuntimeBridge.unavailableReason(this)
-                +"\\nISO: "+isoStatus()+"\\nGamepads: "+connectedGamepads()
-                +"\\nGameplay validation: not verified on a physical device.";
+        return "F17 Recompiled "+VERSION+"\nDevice: "+Build.MANUFACTURER+" "+Build.MODEL
+                +"\nAndroid: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")"
+                +"\nABI: "+abi+"\\nVulkan: "+vulkan()+"\\nRuntime: "+RuntimeBridge.unavailableReason(this)
+                +"\nISO: "+isoStatus()+"\\nGamepads: "+connectedGamepads()
+                +"\nGameplay validation: not verified on a physical device.";
     }
     private void copyDiagnostics() {
         ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
@@ -926,12 +926,16 @@ public class MainActivity extends Activity {
         catch(Exception e){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}
     }
     private void navigateBack() {
-        if ("settings".equals(page) || "customize".equals(page) || "about".equals(page)) showPage("home");
-        else if ("menu".equals(page)) showPage("home");
-        else if ("home".equals(page)) super.onBackPressed();
-        else if ("settings".equals(page) || "customize".equals(page) || "about".equals(page)) showPage("home");
-        else showPage("menu");
-        else super.onBackPressed();
+        if ("home".equals(page)) {
+            super.onBackPressed();
+            return;
+        }
+        if ("menu".equals(page) || "settings".equals(page)
+                || "customize".equals(page) || "about".equals(page)) {
+            showPage("home");
+        } else {
+            showPage("menu");
+        }
     }
     @Override public void onBackPressed(){ navigateBack(); }
 }
