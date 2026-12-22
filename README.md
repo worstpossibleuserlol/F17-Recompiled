@@ -1,6 +1,6 @@
 # F17 Recompiled
 
-**F17 Recompiled 1.0.2-alpha** is an Android ARM64 application integrating the Xeo Android port of Xenia Canary as its Xbox 360 execution backend. It is a runtime-based Xbox 360 emulation project, not an EA source-code recompile or a remake.
+**F17 Recompiled 1.0.3-alpha** is an Android ARM64 application integrating the Xeo Android port of Xenia Canary as its Xbox 360 execution backend. It is a runtime-based Xbox 360 emulation project, not an EA source-code recompile or a remake.
 
 ## Interface and navigation
 - Matte-black and graphite surfaces, white typography and a restrained F17-yellow accent.
